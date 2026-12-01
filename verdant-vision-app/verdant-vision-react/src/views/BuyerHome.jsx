@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { useDB, useMe } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { CATS } from '../data/constants';
-import { distKm, areaByName, inr } from '../data/store';
+import { distKm, fmtKm, ago, areaByName, inr } from '../data/store';
 import { getCategoryPhoto, getProducePhoto } from '../data/produceImages';
 import ProductCard from '../components/product/ProductCard';
 import {
@@ -30,7 +30,131 @@ export default function BuyerHome({ searchQuery = '' }) {
   // Active user location for distance calculations
   const activeAreaName = me?.area || db?.session?.guestArea || 'Guindy';
   const activeArea = areaByName(activeAreaName) || { lat: 13.0067, lng: 80.2025, name: activeAreaName };
+  const [spotIdx, setSpotIdx] = useState(0);
+  const desktopImgRef = useRef(null);
+  const desktopInfoRef = useRef(null);
+  const desktopWaveRef = useRef(null);
+  const mobileImgRef = useRef(null);
+  const mobilePriceRef = useRef(null);
+  const mobileTagRef = useRef(null);
   const locStampRef = useRef(null);
+
+  // Live recently uploaded fresh products feed
+  const freshStack = useMemo(() => {
+    const live = Array.isArray(db?.products)
+      ? db.products.filter((p) => p.status === 'live' && p.qty > 0)
+      : [];
+    const sorted = [...live].sort(
+      (a, b) => (b.harvestDate || b.createdAt || 0) - (a.harvestDate || a.createdAt || 0)
+    );
+    return sorted.slice(0, 5).map((p) => {
+      const seller = Array.isArray(db?.users) ? db.users.find((u) => u.id === p.sellerId) : null;
+      const dist = seller ? fmtKm(distKm(activeArea, seller)) : 'Nearby';
+      const photo = p.images?.[0] || getProducePhoto(p.name, p.category);
+      return {
+        ...p,
+        sellerArea: seller?.area || activeAreaName,
+        distText: dist,
+        freshText: p.harvestDate ? ago(p.harvestDate) : 'Today',
+        photo,
+      };
+    });
+  }, [db?.products, db?.users, activeArea, activeAreaName]);
+
+  const safeSpotIdx = freshStack.length > 0 ? spotIdx % freshStack.length : 0;
+  const activeSpot = freshStack[safeSpotIdx] || null;
+
+  // Ultra-bouncy liquid / slimy-smooth GSAP reveal inside stationary frame
+  useLayoutEffect(() => {
+    if (freshStack.length <= 0) return;
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        onComplete: () => {
+          if (freshStack.length > 1) {
+            setSpotIdx((prev) => (prev + 1) % freshStack.length);
+          }
+        },
+      });
+
+      const imgs = [desktopImgRef.current, mobileImgRef.current].filter(Boolean);
+      const metas = [desktopInfoRef.current, mobilePriceRef.current, mobileTagRef.current].filter(Boolean);
+
+      if (imgs.length) {
+        gsap.set(imgs, { transformOrigin: 'center bottom' });
+        tl.fromTo(
+          imgs,
+          { y: -24, scaleX: 0.68, scaleY: 1.36, rotation: -8, opacity: 0, filter: 'blur(4px)' },
+          {
+            keyframes: [
+              { y: 5, scaleX: 1.26, scaleY: 0.74, rotation: 5, opacity: 1, filter: 'blur(0px)', duration: 0.2, ease: 'power3.in' },
+              { y: 0, scaleX: 1, scaleY: 1, rotation: 0, duration: 0.74, ease: 'elastic.out(1.45, 0.34)' },
+            ],
+          },
+          0
+        );
+      }
+
+      if (metas.length) {
+        tl.fromTo(
+          metas,
+          { y: 10, scaleX: 1.12, scaleY: 0.74, opacity: 0 },
+          {
+            y: 0,
+            scaleX: 1,
+            scaleY: 1,
+            opacity: 1,
+            duration: 0.62,
+            stagger: 0.04,
+            ease: 'elastic.out(1.25, 0.44)',
+          },
+          0.12
+        );
+      }
+
+      if (desktopWaveRef.current) {
+        tl.fromTo(
+          desktopWaveRef.current,
+          { xPercent: -130, opacity: 0.7 },
+          { xPercent: 230, opacity: 0, duration: 0.85, ease: 'sine.inOut' },
+          0.08
+        );
+      }
+
+      if (freshStack.length > 1) {
+        if (imgs.length) {
+          tl.to(
+            imgs,
+            {
+              y: 12,
+              scaleX: 1.24,
+              scaleY: 0.7,
+              opacity: 0,
+              filter: 'blur(4px)',
+              duration: 0.26,
+              delay: 2.1,
+              ease: 'power2.in',
+            }
+          );
+        }
+        if (metas.length) {
+          tl.to(
+            metas,
+            {
+              y: -8,
+              scaleY: 0.8,
+              opacity: 0,
+              duration: 0.22,
+              ease: 'power2.in',
+            },
+            '<'
+          );
+        }
+      }
+    });
+
+    return () => ctx.revert();
+  }, [safeSpotIdx, freshStack.length]);
 
   useLayoutEffect(() => {
     if (!locStampRef.current) return;
@@ -200,15 +324,39 @@ export default function BuyerHome({ searchQuery = '' }) {
                 </p>
               </div>
 
-              {/* Clean Floating Produce Artwork on Mobile (No Nested Card) */}
-              <div className="qc-hero-mobile-visual" aria-hidden="true">
-                <img
-                  src={getProducePhoto('keerai')}
-                  alt="Siru Keerai"
-                  className="qc-hero-mobile-img"
-                />
-                <span className="qc-hero-mobile-price">From {inr(25)}</span>
-              </div>
+              {/* Live Bouncy Fresh Reveal on Mobile */}
+              {activeSpot ? (
+                <button
+                  type="button"
+                  className="qc-hero-mobile-visual"
+                  onClick={() => openSheet('PRODUCT_DETAIL', { product: activeSpot })}
+                  aria-label={`View fresh ${activeSpot.name}`}
+                >
+                  <div className="qc-hero-mobile-stack-inner">
+                    <span className="qc-hero-mobile-sticker" ref={mobileTagRef}>
+                      JUST CUT
+                    </span>
+                    <img
+                      ref={mobileImgRef}
+                      src={activeSpot.photo}
+                      alt={activeSpot.name}
+                      className="qc-hero-mobile-img"
+                    />
+                    <span className="qc-hero-mobile-price" ref={mobilePriceRef}>
+                      {activeSpot.name.split(' ')[0]} • {inr(activeSpot.price)}
+                    </span>
+                  </div>
+                </button>
+              ) : (
+                <div className="qc-hero-mobile-visual" aria-hidden="true">
+                  <img
+                    src={getProducePhoto('keerai')}
+                    alt="Siru Keerai"
+                    className="qc-hero-mobile-img"
+                  />
+                  <span className="qc-hero-mobile-price">From {inr(25)}</span>
+                </div>
+              )}
             </div>
 
             <div className="qc-hero-actions">
@@ -256,40 +404,59 @@ export default function BuyerHome({ searchQuery = '' }) {
             </div>
           </div>
 
-          {/* Desktop Spotlight Card */}
+          {/* Desktop Live Fresh Reveal Card (Stationary Frame, Liquid Content Morph) */}
           <div className="qc-hero-aside">
-            <div className="qc-hero-featured-card">
-              <div className="qc-featured-visual">
-                <img
-                  src={getProducePhoto('keerai')}
-                  alt="Siru Keerai"
-                  className="qc-hero-real-img"
-                />
-              </div>
-              <div className="qc-featured-body">
-                <div className="qc-featured-badge-bar">
-                  <span className="qc-featured-live-pill">
-                    <span className="qc-live-dot" /> LIVE HARVEST
-                  </span>
-                  <span className="qc-featured-time-tag">
-                    <ClockIcon size={12} color="#0F172A" /> Today
-                  </span>
+            {activeSpot && (
+              <div
+                className="qc-hero-featured-card qc-hero-stack-front"
+                onClick={() => openSheet('PRODUCT_DETAIL', { product: activeSpot })}
+                role="button"
+                tabIndex={0}
+              >
+                <span className="qc-stack-water-ripple" ref={desktopWaveRef} aria-hidden="true" />
+                <div className="qc-featured-visual">
+                  <img
+                    ref={desktopImgRef}
+                    src={activeSpot.photo}
+                    alt={activeSpot.name}
+                    className="qc-hero-real-img"
+                  />
                 </div>
-                <div className="qc-featured-info">
-                  <strong className="qc-featured-title">Siru Keerai & Naatu Veg</strong>
-                  <div className="qc-featured-meta">
-                    <span>{activeAreaName} Rooftop • 0.8 km</span>
+                <div className="qc-featured-body">
+                  <div className="qc-featured-badge-bar">
+                    <span className="qc-featured-live-pill">
+                      <span className="qc-live-dot" /> JUST CUT
+                    </span>
+                    <span className="qc-featured-time-tag">
+                      <ClockIcon size={12} color="#0F172A" /> {activeSpot.freshText}
+                    </span>
                   </div>
-                  <div className="qc-featured-price-row">
-                    <div className="qc-featured-price">
-                      <span className="qc-featured-curr">{inr(25)}</span>
-                      <span className="qc-featured-unit">/ bunch</span>
+                  <div className="qc-featured-info" ref={desktopInfoRef}>
+                    <strong className="qc-featured-title">{activeSpot.name}</strong>
+                    <div className="qc-featured-meta">
+                      <span>{activeSpot.sellerArea} • {activeSpot.distText}</span>
                     </div>
-                    <span className="qc-featured-purity">100% PURE</span>
+                    <div className="qc-featured-price-row">
+                      <div className="qc-featured-price">
+                        <span className="qc-featured-curr">{inr(activeSpot.price)}</span>
+                        <span className="qc-featured-unit">/ {activeSpot.unit}</span>
+                      </div>
+                      <div className="qc-stack-dots" onClick={(e) => e.stopPropagation()}>
+                        {freshStack.map((item, idx) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`qc-stack-dot ${idx === safeSpotIdx ? 'active' : ''}`}
+                            onClick={() => setSpotIdx(idx)}
+                            aria-label={`Show ${item.name}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>

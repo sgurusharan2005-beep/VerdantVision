@@ -118,7 +118,7 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
       <div className="qc-header-main">
         {/* Left Column: Brand Logo + Location Selector */}
         <div className="qc-header-left">
-          <a href="#/home" className="qc-brand-badge" title="Verdant Minutes">
+          <a href="#/home" className="qc-brand-badge" title="Verdant Vision">
             <AppLogoIcon size={34} />
           </a>
 
@@ -131,7 +131,7 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
           >
             <div className="qc-loc-top-row">
               <span className="qc-loc-brand-title">
-                VERDANT<span className="qc-brand-accent">MINUTES</span>
+                VERDANT<span className="qc-brand-accent">VISION</span>
               </span>
               <span className="qc-loc-eta-pill">
                 <LightningIcon size={10} color="#0F172A" />

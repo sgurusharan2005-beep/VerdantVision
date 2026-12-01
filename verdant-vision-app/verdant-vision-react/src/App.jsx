@@ -6,6 +6,7 @@ import TopBar from './components/layout/TopBar';
 import BottomNav from './components/layout/BottomNav';
 import Sheet from './components/layout/Sheet';
 import Toast from './components/layout/Toast';
+import LaunchLoader from './components/layout/LaunchLoader';
 import { SwitchIcon } from './components/common/Icons';
 
 import BuyerHome from './views/BuyerHome';
@@ -33,6 +34,7 @@ export default function App() {
 
   const [currentRoute, setCurrentRoute] = useState(getRoute);
   const [switching, setSwitching] = useState(false);
+  const [launched, setLaunched] = useState(false);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -95,6 +97,8 @@ export default function App() {
 
   return (
     <div id="app-root">
+      {!launched && <LaunchLoader onDone={() => setLaunched(true)} />}
+
       {/* Flipkart-style Green Gradient Top Bar */}
       <TopBar
         currentView={currentRoute}
