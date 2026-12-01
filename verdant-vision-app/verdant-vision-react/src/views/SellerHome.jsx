@@ -1,0 +1,425 @@
+import React, { useState } from 'react';
+import { useDB, useMe } from '../context/DBContext';
+import { useUI } from '../context/UIContext';
+import { inr, sellerStats, ago } from '../data/store';
+import { CFG } from '../data/constants';
+import { getCategoryPhoto } from '../data/produceImages';
+import DealCard from '../components/deal/DealCard';
+import {
+  PackageIcon,
+  SproutIcon,
+  AlertCircleIcon,
+  MessageCircleIcon,
+  PinIcon,
+  CrossIcon,
+  EmptyGardenerSvg,
+  EmptyOrdersSvg,
+  EmptyBasketSvg,
+  ProduceGraphic,
+} from '../components/common/Icons';
+
+export default function SellerHome({ searchQuery = '' }) {
+  const { db, setDB } = useDB();
+  const me = useMe();
+  const { openSheet, showToast } = useUI();
+
+  const [tab, setTab] = useState('requests'); // 'requests' | 'active' | 'listings'
+
+  if (!me) {
+    return (
+      <div className="view-enter qc-seller-canvas">
+        <div className="qc-cart-body">
+          <div className="qc-cart-empty-card">
+            <div className="qc-cart-empty-art">
+              <EmptyGardenerSvg size={96} />
+            </div>
+            <h2 className="qc-cart-empty-title">Grower Seller Hub</h2>
+            <p className="qc-cart-empty-sub">
+              Sign in with your Chennai terrace account to publish fresh harvest listings and manage buyer deals.
+            </p>
+            <button
+              type="button"
+              className="qc-hero-btn primary"
+              onClick={() => openSheet('LOGIN')}
+            >
+              <span>Sign In as Seller</span>
+              <span className="qc-hero-btn-arrow">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const stats = sellerStats(db, me.id);
+  const allListings = db.products.filter((p) => p.sellerId === me.id);
+  const q = searchQuery.trim().toLowerCase();
+  const myListings = q
+    ? allListings.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.category || '').toLowerCase().includes(q)
+      )
+    : allListings;
+
+  const pendingDeals = stats.pending;
+  const activeDeals = stats.active;
+  const liveCount = allListings.filter((p) => p.status === 'live').length;
+  const isLowWallet = me.sellerWallet < CFG.SELLER_MIN;
+
+  const handleToggleListingStatus = (productId, currentStatus) => {
+    const newStatus = currentStatus === 'live' ? 'paused' : 'live';
+    const updated = db.products.map((p) =>
+      p.id === productId ? { ...p, status: newStatus } : p
+    );
+    setDB({ ...db, products: updated });
+    showToast(`Listing ${newStatus === 'live' ? 'resumed' : 'paused'}`, 'info');
+  };
+
+  const handleRestock = (productId) => {
+    const qtyStr = prompt('Enter additional stock quantity to add:');
+    if (!qtyStr) return;
+    const addAmt = Number(qtyStr);
+    if (isNaN(addAmt) || addAmt <= 0) return;
+
+    const updated = db.products.map((p) =>
+      p.id === productId
+        ? {
+            ...p,
+            qty: p.qty + addAmt,
+            status: p.status === 'soldout' ? 'live' : p.status,
+          }
+        : p
+    );
+    setDB({ ...db, products: updated });
+    showToast(`Added ${addAmt} to stock!`, 'success');
+  };
+
+  const handleDeleteListing = (productId) => {
+    if (!window.confirm('Delete this listing?')) return;
+    const updated = db.products.filter((p) => p.id !== productId);
+    setDB({ ...db, products: updated });
+    showToast('Listing removed', 'info');
+  };
+
+  return (
+    <div className="view-enter qc-seller-canvas">
+      {/* Buyer-Matched Slight-Minimal + 2.5D Comic Seller Hero */}
+      <section className="qc-hero-container">
+        <div className="qc-hero-frame">
+          <div className="qc-hero-main">
+            <div className="qc-hero-badge-row">
+              <span className="qc-hero-loc-tag">
+                <PinIcon size={12} color="#15803D" />
+                <span>{me.area} • Grower Hub</span>
+              </span>
+              <span className="qc-hero-pure-tag">
+                {liveCount} LIVE HARVESTS
+              </span>
+            </div>
+
+            <div className="qc-hero-split">
+              <div className="qc-hero-copy">
+                <h1 className="qc-hero-title">
+                  Grower Desk,{' '}
+                  <span className="qc-hero-highlight">{me.name.split(' ')[0]}!</span>
+                </h1>
+
+                <p className="qc-hero-desc">
+                  Manage terrace stock, approve local buyer requests, and track net earnings from {me.area}.
+                </p>
+              </div>
+
+              {/* Clean Floating Harvest Artwork on Mobile */}
+              <div className="qc-hero-mobile-visual" aria-hidden="true">
+                <img
+                  src={getCategoryPhoto('Vegetables')}
+                  alt="Terrace Produce"
+                  className="qc-hero-mobile-img"
+                />
+                <span className="qc-hero-mobile-price">{liveCount} Live</span>
+              </div>
+            </div>
+
+            <div className="qc-hero-actions">
+              <button
+                type="button"
+                className="qc-hero-btn primary"
+                onClick={() => openSheet('ADD_PRODUCE')}
+              >
+                <span>+ Add Produce</span>
+                <span className="qc-hero-btn-arrow">→</span>
+              </button>
+              <a
+                href="#/revenue"
+                className="qc-hero-btn outline"
+              >
+                <span>Revenue</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Framed 2x2 Grower Metrics Board */}
+          <div className="qc-seller-kpi-grid">
+            <div className="qc-seller-kpi">
+              <span className="qc-seller-kpi-lbl">WALLET</span>
+              <strong className="qc-seller-kpi-val">{inr(me.sellerWallet)}</strong>
+            </div>
+            <div className={`qc-seller-kpi ${pendingDeals.length > 0 ? 'highlight' : ''}`}>
+              <span className="qc-seller-kpi-lbl">REQUESTS</span>
+              <strong className="qc-seller-kpi-val">{pendingDeals.length}</strong>
+            </div>
+            <div className="qc-seller-kpi">
+              <span className="qc-seller-kpi-lbl">ACTIVE</span>
+              <strong className="qc-seller-kpi-val">{activeDeals.length}</strong>
+            </div>
+            <div className="qc-seller-kpi">
+              <span className="qc-seller-kpi-lbl">NET EARNED</span>
+              <strong className="qc-seller-kpi-val">{inr(stats.net)}</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Low Wallet Alert Banner (SRS Requirement) */}
+      {isLowWallet && (
+        <div className="qc-seller-alert-wrap">
+          <div className="qc-seller-alert">
+            <div className="qc-seller-alert-info">
+              <strong>
+                <AlertCircleIcon size={15} color="#DC2626" />
+                <span>Seller Wallet Low ({inr(me.sellerWallet)})</span>
+              </strong>
+              <p>Maintain at least {inr(CFG.SELLER_MIN)} balance to accept buyer deals.</p>
+            </div>
+            <button
+              type="button"
+              className="qc-cart-topup-btn"
+              onClick={() => openSheet('TOP_UP', { wallet: 'seller', minNeeded: CFG.SELLER_MIN })}
+            >
+              Top Up
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Seller Segmented Tabs */}
+      <div className="qc-cart-tabs-bar">
+        <div className="qc-seller-seg" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'requests'}
+            className={`qc-cart-seg-btn ${tab === 'requests' ? 'active' : ''}`}
+            onClick={() => setTab('requests')}
+          >
+            <MessageCircleIcon size={14} color={tab === 'requests' ? '#FFFFFF' : '#0F172A'} />
+            <span>Requests ({pendingDeals.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'active'}
+            className={`qc-cart-seg-btn ${tab === 'active' ? 'active' : ''}`}
+            onClick={() => setTab('active')}
+          >
+            <PackageIcon size={14} color={tab === 'active' ? '#FFFFFF' : '#0F172A'} />
+            <span>Active ({activeDeals.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'listings'}
+            className={`qc-cart-seg-btn ${tab === 'listings' ? 'active' : ''}`}
+            onClick={() => setTab('listings')}
+          >
+            <SproutIcon size={14} color={tab === 'listings' ? '#FFFFFF' : '#0F172A'} />
+            <span>Listings ({myListings.length})</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tab 1: Pending Requests */}
+      {tab === 'requests' && (
+        <div>
+          {pendingDeals.length === 0 ? (
+            <div className="qc-cart-body">
+              <div className="qc-cart-empty-card">
+                <div className="qc-cart-empty-art">
+                  <EmptyOrdersSvg size={92} />
+                </div>
+                <h2 className="qc-cart-empty-title">No Pending Requests</h2>
+                <p className="qc-cart-empty-sub">
+                  When nearby neighbours reserve your terrace produce, their deal requests appear here.
+                </p>
+                <button
+                  type="button"
+                  className="qc-hero-btn primary"
+                  onClick={() => openSheet('ADD_PRODUCE')}
+                >
+                  <span>+ List More Harvest</span>
+                  <span className="qc-hero-btn-arrow">→</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="qc-seller-deals-list">
+              {pendingDeals.map((d) => (
+                <DealCard key={d.id} deal={d} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Active Handovers */}
+      {tab === 'active' && (
+        <div>
+          {activeDeals.length === 0 ? (
+            <div className="qc-cart-body">
+              <div className="qc-cart-empty-card">
+                <div className="qc-cart-empty-art">
+                  <EmptyBasketSvg size={92} />
+                </div>
+                <h2 className="qc-cart-empty-title">No Active Handovers</h2>
+                <p className="qc-cart-empty-sub">
+                  Accepted deals awaiting neighbour pickup and in-person payment will appear here.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="qc-seller-deals-list">
+              {activeDeals.map((d) => (
+                <DealCard key={d.id} deal={d} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: My Listings */}
+      {tab === 'listings' && (
+        <div className="qc-cart-body">
+          <div className="qc-seller-list-head">
+            <h3 className="qc-seller-list-title">
+              Your Terrace Stock ({myListings.length})
+            </h3>
+            <button
+              type="button"
+              className="qc-cart-deal-btn"
+              onClick={() => openSheet('ADD_PRODUCE')}
+            >
+              + Add Produce
+            </button>
+          </div>
+
+          {myListings.length === 0 ? (
+            <div className="qc-cart-empty-card">
+              <div className="qc-cart-empty-art">
+                <EmptyGardenerSvg size={92} />
+              </div>
+              <h2 className="qc-cart-empty-title">
+                {q ? `No matches for "${searchQuery}"` : 'No Harvest Listed Yet'}
+              </h2>
+              <p className="qc-cart-empty-sub">
+                List your terrace fruits, vegetables, and native keerai to connect with nearby buyers.
+              </p>
+              <button
+                type="button"
+                className="qc-hero-btn primary"
+                onClick={() => openSheet('ADD_PRODUCE')}
+              >
+                <span>List Your First Crop</span>
+                <span className="qc-hero-btn-arrow">→</span>
+              </button>
+            </div>
+          ) : (
+            <div className="qc-cart-list">
+              {myListings.map((p) => (
+                <article key={p.id} className="qc-cart-item">
+                  <div className="qc-cart-item-top">
+                    <div className="qc-cart-item-thumb">
+                      <ProduceGraphic name={p.name} category={p.category} size={44} />
+                    </div>
+                    <div className="qc-cart-item-info">
+                      <div className="qc-cart-item-row">
+                        <div className="qc-seller-item-title-wrap">
+                          <h3 className="qc-cart-item-name">{p.name}</h3>
+                          <span
+                            className={`qc-seller-status ${
+                              p.status === 'live'
+                                ? 'live'
+                                : p.status === 'soldout'
+                                ? 'soldout'
+                                : 'paused'
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                        </div>
+                        <span className="qc-cart-item-price">
+                          {inr(p.price)}/{p.unit}
+                        </span>
+                      </div>
+                      <div className="qc-cart-item-meta">
+                        Stock: <strong>{p.qty} {p.unit}</strong> • Harvested {ago(p.harvestDate)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="qc-cart-item-foot">
+                    <span className="qc-seller-verify-id">ID: {p.verifyId}</span>
+                    <div className="qc-seller-card-actions">
+                      <button
+                        type="button"
+                        className="qc-seller-action-btn"
+                        onClick={() => handleRestock(p.id)}
+                      >
+                        + Stock
+                      </button>
+                      <button
+                        type="button"
+                        className="qc-seller-action-btn"
+                        onClick={() => handleToggleListingStatus(p.id, p.status)}
+                      >
+                        {p.status === 'live' ? 'Pause' : 'Resume'}
+                      </button>
+                      <button
+                        type="button"
+                        className="qc-seller-del-btn"
+                        onClick={() => handleDeleteListing(p.id)}
+                        aria-label={`Delete ${p.name}`}
+                      >
+                        <CrossIcon size={13} color="#DC2626" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Buyer-Matched Grow Hub Teaser Card */}
+      <div className="qc-teaser-wrap">
+        <a href="#/grow" className="qc-teaser-card">
+          <div className="qc-teaser-icon">
+            <img
+              src={getCategoryPhoto('Leafy Greens')}
+              alt="Grow Hub"
+              style={{ width: '92%', height: '92%', objectFit: 'contain' }}
+            />
+          </div>
+          <div className="qc-teaser-content">
+            <strong className="qc-teaser-title">Verdant Grow Hub</strong>
+            <p className="qc-teaser-text">
+              Chennai terrace weather alerts, pest guides & sowing reminders.
+            </p>
+          </div>
+          <span className="qc-teaser-arrow">→</span>
+        </a>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,206 @@
+import React, { useRef } from 'react';
+import gsap from 'gsap';
+import { useDB, useMe, useCart } from '../../context/DBContext';
+import { useUI } from '../../context/UIContext';
+import { inr, fmtKm, distKm, ago } from '../../data/store';
+import { flyToCart } from '../../utils/flyToCart';
+import {
+  ProduceGraphic,
+  HeartIcon,
+  StarIcon,
+  ShieldCheckIcon,
+  ClockIcon,
+  PinIcon,
+} from '../common/Icons';
+
+export default function ProductCard({ product, userLocation, isFav, onToggleFav }) {
+  const { db, setDB } = useDB();
+  const me = useMe();
+  const cart = useCart();
+  const { openSheet, showToast } = useUI();
+  const imgBoxRef = useRef(null);
+
+  const seller = Array.isArray(db?.users) ? db.users.find((u) => u.id === product.sellerId) : null;
+  const cartKey = db?.session?.userId || 'guest';
+  const cartItem = cart.find((item) => item.productId === product.id);
+  const inCart = Boolean(cartItem);
+  const cartQty = cartItem?.qty || 0;
+
+  let distanceText = '';
+  if (userLocation && seller) {
+    const d = distKm(userLocation, seller);
+    distanceText = fmtKm(d);
+  } else if (seller?.area) {
+    distanceText = seller.area;
+  }
+
+  const mrp = product.mrp || Math.round(product.price * 1.25);
+  const discountPct = Math.max(10, Math.round(((mrp - product.price) / mrp) * 100));
+
+  const handleAdd = (e) => {
+    e.stopPropagation();
+    if (e.currentTarget) {
+      gsap.fromTo(
+        e.currentTarget,
+        { scale: 0.9 },
+        { scale: 1, duration: 0.28, ease: 'back.out(2)', clearProps: 'transform' }
+      );
+    }
+    if (imgBoxRef.current) {
+      flyToCart(imgBoxRef.current);
+    }
+    const currentCart = db?.carts?.[cartKey] || [];
+    const newCart = [...currentCart, { productId: product.id, qty: 1 }];
+    setDB({
+      ...db,
+      carts: {
+        ...(db.carts || {}),
+        [cartKey]: newCart,
+      },
+    });
+    showToast(`Added ${product.name} to cart`, 'success');
+  };
+
+  const handleUpdateQty = (e, newQty) => {
+    e.stopPropagation();
+    if (newQty > cartQty && imgBoxRef.current) {
+      flyToCart(imgBoxRef.current);
+    }
+    const currentCart = db?.carts?.[cartKey] || [];
+    let updated;
+    if (newQty <= 0) {
+      updated = currentCart.filter((item) => item.productId !== product.id);
+      showToast(`Removed ${product.name} from cart`, 'info');
+    } else {
+      updated = currentCart.map((item) =>
+        item.productId === product.id ? { ...item, qty: Math.min(product.qty, newQty) } : item
+      );
+    }
+    setDB({
+      ...db,
+      carts: {
+        ...(db.carts || {}),
+        [cartKey]: updated,
+      },
+    });
+  };
+
+  return (
+    <article
+      className="qc-card"
+      onClick={() => openSheet('PRODUCT_DETAIL', { product })}
+      role="button"
+      tabIndex={0}
+      aria-label={`${product.name}, ${inr(product.price)} per ${product.unit}`}
+    >
+      {/* Visual Product Box */}
+      <div className="qc-img-box" ref={imgBoxRef}>
+        {product.images && product.images[0] ? (
+          <img src={product.images[0]} alt={product.name} loading="lazy" />
+        ) : (
+          <div className="qc-vector-wrap">
+            <ProduceGraphic name={product.name} category={product.category} />
+          </div>
+        )}
+
+        {/* Top Badges */}
+        <div className="qc-badges-top">
+          {product.pesticideFree && (
+            <span className="qc-pill green">
+              <ShieldCheckIcon size={11} color="#15803D" /> Pure
+            </span>
+          )}
+        </div>
+
+        {/* Wishlist Button */}
+        <button
+          type="button"
+          className="qc-fav-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFav(product.id);
+          }}
+          title={isFav ? 'Remove from wishlist' : 'Save to wishlist'}
+          aria-label="Wishlist"
+        >
+          <HeartIcon size={16} filled={isFav} />
+        </button>
+
+        {/* ETA & Distance tag */}
+        <div className="qc-eta-bar">
+          <PinIcon size={11} color="#26A541" />
+          <span>{distanceText}</span>
+          <span className="dot-sep">•</span>
+          <span>{product.slots?.[0] ? `${product.slots[0].toUpperCase()}` : 'TODAY'}</span>
+        </div>
+      </div>
+
+      {/* Body Details */}
+      <div className="qc-body">
+        <div className="qc-unit-row">
+          <span className="qc-unit-pill">1 {product.unit}</span>
+          {seller && seller.rating > 0 && (
+            <span className="qc-rating-pill">
+              <span>{seller.rating.toFixed(1)}</span>
+              <StarIcon size={10} color="#FFFFFF" />
+            </span>
+          )}
+        </div>
+
+        <h3 className="qc-name">{product.name}</h3>
+
+        <div className="qc-meta-farmer">
+          <span>By {seller ? seller.name.split(' ')[0] : 'Local Grower'}</span>
+          <span>•</span>
+          <span className="qc-stock">{product.qty} left</span>
+        </div>
+
+        {/* Price & Action Row */}
+        <div className="qc-foot">
+          <div className="qc-pricing">
+            <div className="qc-price">{inr(product.price)}</div>
+            <div className="qc-mrp-row">
+              <span className="qc-mrp">{inr(mrp)}</span>
+              <span className="qc-discount">{discountPct}% OFF</span>
+            </div>
+          </div>
+
+          {/* Flipkart Minutes "+ ADD" or Stepper */}
+          {inCart ? (
+            <div className="qc-stepper" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="qc-step-btn"
+                onClick={(e) => handleUpdateQty(e, cartQty - 1)}
+                aria-label="Decrease quantity"
+              >
+                −
+              </button>
+              <span className="qc-step-num">{cartQty}</span>
+              <button
+                type="button"
+                className="qc-step-btn"
+                onClick={(e) => handleUpdateQty(e, cartQty + 1)}
+                disabled={cartQty >= product.qty}
+                aria-label="Increase quantity"
+              >
+                +
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="qc-add-btn"
+              onClick={handleAdd}
+              disabled={product.qty <= 0}
+              aria-label={`Add ${product.name} to cart`}
+            >
+              <span>ADD</span>
+              <span className="qc-add-plus">+</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

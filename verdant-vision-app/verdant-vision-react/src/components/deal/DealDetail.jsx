@@ -1,0 +1,429 @@
+import React, { useState, useEffect } from 'react';
+import { useDB, useMe } from '../../context/DBContext';
+import { useUI } from '../../context/UIContext';
+import {
+  inr,
+  fmtDate,
+  fmtTime,
+  fmtLeft,
+  acceptDeal,
+  rejectDeal,
+  cancelDeal,
+  markReceived,
+  rateDeal,
+} from '../../data/store';
+import { CFG } from '../../data/constants';
+import SketchDraw from '../common/SketchDraw';
+import { ProduceGraphic, ClockIcon, PhoneIcon, MessageCircleIcon, CheckCircleIcon, StarIcon } from '../common/Icons';
+
+export default function DealDetail({ deal }) {
+  const { db, setDB } = useDB();
+  const me = useMe();
+  const { closeSheet, openSheet, showToast } = useUI();
+
+  // Fresh deal reference from db
+  const currentDeal = db.deals.find((d) => d.id === deal.id) || deal;
+  const isBuyer = me?.id === currentDeal.buyerId;
+  const isSeller = me?.id === currentDeal.sellerId;
+
+  const buyer = db.users.find((u) => u.id === currentDeal.buyerId);
+  const seller = db.users.find((u) => u.id === currentDeal.sellerId);
+  const product = db.products.find((p) => p.id === currentDeal.productId);
+
+  const [chatMsg, setChatMsg] = useState('');
+  const [stars, setStars] = useState(5);
+  const [review, setReview] = useState('');
+
+  // 4-hour countdown
+  const [timeLeft, setTimeLeft] = useState(
+    Math.max(0, CFG.CANCEL_WINDOW - (Date.now() - currentDeal.createdAt))
+  );
+
+  useEffect(() => {
+    if (currentDeal.status !== 'pending' && currentDeal.status !== 'accepted') return;
+    const interval = setInterval(() => {
+      const left = Math.max(0, CFG.CANCEL_WINDOW - (Date.now() - currentDeal.createdAt));
+      setTimeLeft(left);
+      if (left <= 0) clearInterval(interval);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [currentDeal]);
+
+  const canCancel = timeLeft > 0 && (currentDeal.status === 'pending' || currentDeal.status === 'accepted');
+
+  // Handle Seller Accept
+  const handleAccept = () => {
+    if (!seller || seller.sellerWallet < CFG.SELLER_MIN) {
+      showToast(`Seller wallet balance must be at least ${inr(CFG.SELLER_MIN)} to accept deals. Please top up.`, 'error');
+      openSheet('TOP_UP', { wallet: 'seller', minNeeded: CFG.SELLER_MIN });
+      return;
+    }
+    const [newDB, err] = acceptDeal(db, currentDeal.id);
+    if (err) {
+      showToast(err === 'wallet' ? `Minimum wallet balance of ${inr(CFG.SELLER_MIN)} required.` : err, 'error');
+      return;
+    }
+    setDB(newDB);
+    showToast('Deal accepted! Buyer has been notified.', 'success');
+  };
+
+  // Handle Seller Reject
+  const handleReject = () => {
+    if (!window.confirm('Are you sure you want to decline this deal? The buyer will receive a full ₹2 refund.')) return;
+    const [newDB, err] = rejectDeal(db, currentDeal.id);
+    if (err) {
+      showToast(err, 'error');
+      return;
+    }
+    setDB(newDB);
+    showToast('Deal declined. Full ₹2 refund issued to buyer.', 'info');
+  };
+
+  // Handle Cancel (Buyer or Seller)
+  const handleCancel = () => {
+    const actor = isBuyer ? 'buyer' : 'seller';
+    const msg = isBuyer
+      ? `Cancel this deal? You will receive a ${inr(CFG.CANCEL_REFUND)} refund (${inr(CFG.DEAL_FEE - CFG.CANCEL_REFUND)} retained).`
+      : 'Cancel this deal? The buyer will receive a full ₹2 refund.';
+    if (!window.confirm(msg)) return;
+
+    const [newDB, err] = cancelDeal(db, currentDeal.id, actor);
+    if (err) {
+      showToast(err, 'error');
+      return;
+    }
+    setDB(newDB);
+    showToast(`Deal cancelled. Refund credited to ${isBuyer ? 'your' : "buyer's"} wallet.`, 'info');
+  };
+
+  // Handle Mark Received (Buyer only)
+  const handleMarkReceived = () => {
+    if (!window.confirm(`Confirm receipt of ${currentDeal.name}? 15% platform commission (${inr(currentDeal.amount * CFG.COMMISSION)}) will be deducted from seller's wallet.`)) return;
+    const [newDB, err] = markReceived(db, currentDeal.id);
+    if (err) {
+      showToast(err, 'error');
+      return;
+    }
+    setDB(newDB);
+    showToast('Deal marked as Received! Please share your feedback.', 'success');
+  };
+
+  // Handle Submit Rating
+  const handleRate = () => {
+    const [newDB, err] = rateDeal(db, currentDeal.id, stars, review);
+    if (err) {
+      showToast(err, 'error');
+      return;
+    }
+    setDB(newDB);
+    showToast('Thank you for rating!', 'success');
+  };
+
+  // Handle Send Chat
+  const handleSendMessage = (e) => {
+    e.preventDefault();
+    if (!chatMsg.trim()) return;
+    const updatedDeals = db.deals.map((d) => {
+      if (d.id === currentDeal.id) {
+        const msgs = d.messages || [];
+        return {
+          ...d,
+          messages: [
+            ...msgs,
+            {
+              senderId: me?.id || 'anon',
+              senderName: me?.name || 'User',
+              text: chatMsg.trim(),
+              at: Date.now(),
+            },
+          ],
+        };
+      }
+      return d;
+    });
+    setDB({ ...db, deals: updatedDeals });
+    setChatMsg('');
+  };
+
+  const isClosed = currentDeal.status === 'cancelled' || currentDeal.status === 'rejected';
+  const showPrimaryAccept = isSeller && currentDeal.status === 'pending';
+  const showPrimaryReceive = isBuyer && currentDeal.status === 'accepted';
+  const hasSecondaryButtons = showPrimaryAccept || canCancel;
+
+  return (
+    <div className="sheet wide qc-2d-sheet">
+      <div className="sheet-grip" />
+
+      <div className="sheet-head qc-2d-sheet-head">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+          <div className="qc-2d-head-sketch">
+            <SketchDraw
+              variant={currentDeal.status === 'received' || currentDeal.status === 'accepted' ? 'check' : 'deal'}
+              size={30}
+            />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <span className="qc-2d-eyebrow">DEAL ORDER // {currentDeal.status.toUpperCase()}</span>
+            <h2>Deal #{currentDeal.id.slice(-6).toUpperCase()}</h2>
+          </div>
+        </div>
+        <button type="button" className="close-btn qc-2d-close" onClick={closeSheet} aria-label="Close">✕</button>
+      </div>
+
+      <div className="sheet-body">
+        {/* Clean 2D Outlined 3-Step Timeline */}
+        <div className="qc-2d-timeline">
+          <div className={`qc-2d-tl-step ${!isClosed ? 'done' : 'bad'}`}>
+            <div className="qc-2d-tl-dot">1</div>
+            <span>Requested</span>
+            <small>{fmtTime(currentDeal.createdAt)}</small>
+          </div>
+          <div
+            className={`qc-2d-tl-step ${
+              currentDeal.status === 'accepted' || currentDeal.status === 'received'
+                ? 'done'
+                : isClosed
+                ? 'bad'
+                : ''
+            }`}
+          >
+            <div className="qc-2d-tl-dot">2</div>
+            <span>Accepted</span>
+            <small>
+              {currentDeal.acceptedAt
+                ? fmtTime(currentDeal.acceptedAt)
+                : currentDeal.status === 'rejected'
+                ? 'Declined'
+                : currentDeal.status === 'cancelled'
+                ? 'Cancelled'
+                : 'Waiting'}
+            </small>
+          </div>
+          <div className={`qc-2d-tl-step ${currentDeal.status === 'received' ? 'done' : ''}`}>
+            <div className="qc-2d-tl-dot">3</div>
+            <span>Received</span>
+            <small>{currentDeal.receivedAt ? fmtTime(currentDeal.receivedAt) : 'Pending'}</small>
+          </div>
+        </div>
+
+        {/* 4-hour countdown notice */}
+        {canCancel && (
+          <div className="qc-2d-notice" style={{ marginBottom: '12px' }}>
+            <ClockIcon size={15} color="#15803D" />
+            <div>
+              <strong>4-Hour Protection:</strong> {fmtLeft(timeLeft)} remaining.{' '}
+              {isBuyer
+                ? `Cancel now for a ${inr(CFG.CANCEL_REFUND)} refund.`
+                : 'Buyer gets a full ₹2 refund if cancelled.'}
+            </div>
+          </div>
+        )}
+
+        {/* Item Summary Card */}
+        <div className="qc-2d-deal-card" style={{ marginBottom: '12px', cursor: 'default' }}>
+          <div className="qc-2d-deal-top">
+            <div className="qc-2d-deal-thumb">
+              <ProduceGraphic name={currentDeal.name} size={42} />
+            </div>
+            <div className="qc-2d-deal-main">
+              <div className="qc-2d-deal-title-row">
+                <h3 className="qc-2d-deal-name">{currentDeal.name}</h3>
+                <span className="qc-2d-deal-amt">{inr(currentDeal.amount)}</span>
+              </div>
+              <div className="qc-2d-deal-meta">
+                {currentDeal.qty} {currentDeal.unit} × {inr(currentDeal.unitPrice)} • Pay at pickup
+              </div>
+              <div className="qc-2d-deal-meta" style={{ fontSize: '11px', marginTop: '2px' }}>
+                {fmtDate(currentDeal.createdAt)} • {fmtTime(currentDeal.createdAt)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Financial Breakdown */}
+        <div className="qc-2d-ledger-box" style={{ marginBottom: '12px' }}>
+          <div className="qc-2d-ledger-row">
+            <span>Produce Value (Pay at pickup)</span>
+            <strong>{inr(currentDeal.amount)}</strong>
+          </div>
+          <div className="qc-2d-ledger-row">
+            <span>Deal Fee (Paid by buyer)</span>
+            <strong>{inr(currentDeal.fee || CFG.DEAL_FEE)}</strong>
+          </div>
+          {currentDeal.commission > 0 && (
+            <div className="qc-2d-ledger-row">
+              <span>Platform Fee 15% (Grower wallet)</span>
+              <strong style={{ color: '#64748B' }}>−{inr(currentDeal.commission)}</strong>
+            </div>
+          )}
+          {currentDeal.refund > 0 && (
+            <div className="qc-2d-ledger-row">
+              <span>Refund to Buyer</span>
+              <strong style={{ color: '#15803D' }}>+{inr(currentDeal.refund)}</strong>
+            </div>
+          )}
+        </div>
+
+        {/* Contact & Pickup Box */}
+        {(currentDeal.status === 'accepted' || currentDeal.status === 'received') && (
+          <div className="qc-2d-contact-box" style={{ marginBottom: '12px' }}>
+            <div className="qc-2d-contact-head">
+              <PhoneIcon size={14} color="#15803D" />
+              <span>Pickup Coordination</span>
+            </div>
+            {isBuyer && seller && (
+              <div className="qc-2d-contact-grid">
+                <div><span>Grower</span><strong>{seller.name}</strong></div>
+                <div><span>Phone</span><strong>+91 {seller.mobile}</strong></div>
+                <div><span>Area</span><strong>{seller.area}, Chennai</strong></div>
+                {product?.slots?.length > 0 && (
+                  <div><span>Slots</span><strong>{product.slots.join(', ')}</strong></div>
+                )}
+              </div>
+            )}
+            {isSeller && buyer && (
+              <div className="qc-2d-contact-grid">
+                <div><span>Buyer</span><strong>{buyer.name}</strong></div>
+                <div><span>Phone</span><strong>+91 {buyer.mobile}</strong></div>
+                <div><span>Area</span><strong>{buyer.area}, Chennai</strong></div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Direct Messages */}
+        <div style={{ marginBottom: '12px' }}>
+          <div className="qc-2d-lbl" style={{ marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <MessageCircleIcon size={13} color="#15803D" /> Direct Messages
+          </div>
+          <div className="qc-2d-chat">
+            {(!currentDeal.messages || currentDeal.messages.length === 0) ? (
+              <div className="qc-2d-chat-empty">
+                No messages yet. Coordinate pickup time below.
+              </div>
+            ) : (
+              currentDeal.messages.map((m, idx) => {
+                const isMe = m.senderId === me?.id;
+                return (
+                  <div key={idx} className={`qc-2d-msg ${isMe ? 'me' : ''}`}>
+                    <strong>{isMe ? 'You' : m.senderName}</strong>
+                    <span>{m.text}</span>
+                    <small>{fmtTime(m.at)}</small>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <form onSubmit={handleSendMessage} className="qc-2d-chat-form">
+            <input
+              type="text"
+              className="input qc-2d-input"
+              placeholder="Message (e.g. 'Arriving by 5 PM')..."
+              value={chatMsg}
+              onChange={(e) => setChatMsg(e.target.value)}
+            />
+            <button type="submit" className="qc-2d-sm-btn primary" style={{ height: '42px', padding: '0 14px' }}>
+              Send →
+            </button>
+          </form>
+        </div>
+
+        {/* Buyer Feedback Block */}
+        {currentDeal.status === 'received' && (
+          <div className="qc-2d-rating-box" style={{ marginBottom: '12px' }}>
+            <div className="qc-2d-contact-head" style={{ marginBottom: '6px' }}>
+              <StarIcon size={14} color="#15803D" />
+              <span>Harvest Feedback</span>
+            </div>
+            {currentDeal.rated ? (
+              <div>
+                <div style={{ display: 'inline-flex', gap: '3px', alignItems: 'center' }}>
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <StarIcon key={s} size={15} color={s <= currentDeal.rated ? '#16A34A' : '#CBD5E1'} />
+                  ))}
+                </div>
+                {currentDeal.review && (
+                  <div style={{ fontSize: '12.5px', color: '#0F291A', marginTop: '4px' }}>
+                    "{currentDeal.review}"
+                  </div>
+                )}
+              </div>
+            ) : isBuyer ? (
+              <div>
+                <div style={{ display: 'flex', gap: '6px', margin: '6px 0 10px' }}>
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className={`qc-2d-star-btn ${s <= stars ? 'on' : ''}`}
+                      onClick={() => setStars(s)}
+                      aria-label={`Rate ${s} stars`}
+                    >
+                      <StarIcon size={18} color={s <= stars ? '#FFFFFF' : '#64748B'} />
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type="text"
+                    className="input qc-2d-input"
+                    placeholder="Freshness & pickup note..."
+                    value={review}
+                    onChange={(e) => setReview(e.target.value)}
+                    style={{ height: '38px' }}
+                  />
+                  <button type="button" className="qc-2d-sm-btn primary" style={{ height: '38px', flex: 'none' }} onClick={handleRate}>
+                    Submit
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: '12px', color: '#4B6354' }}>Awaiting buyer feedback</div>
+            )}
+          </div>
+        )}
+
+        {/* Properly Aligned Sticky Action Controls (Zero Crammed Multi-Button Overflow) */}
+        <div className="sheet-actions qc-2d-deal-actions">
+          {showPrimaryAccept && (
+            <button type="button" className="qc-2d-btn-primary full" onClick={handleAccept}>
+              Accept Request →
+            </button>
+          )}
+
+          {showPrimaryReceive && (
+            <button type="button" className="qc-2d-btn-primary full" onClick={handleMarkReceived}>
+              <CheckCircleIcon size={16} color="#FFFFFF" />
+              <span>Mark Received & Pay Grower</span>
+            </button>
+          )}
+
+          {hasSecondaryButtons && (
+            <div className="qc-2d-deal-sec-row">
+              {showPrimaryAccept && (
+                <button type="button" className="qc-2d-btn-danger" onClick={handleReject}>
+                  Decline (Refund ₹2)
+                </button>
+              )}
+              {canCancel && (
+                <button type="button" className="qc-2d-btn-outline" onClick={handleCancel}>
+                  Cancel Deal {isBuyer ? `(${inr(CFG.CANCEL_REFUND)})` : ''}
+                </button>
+              )}
+            </div>
+          )}
+
+          {((!isSeller && !isBuyer) ||
+            currentDeal.status === 'received' ||
+            currentDeal.status === 'cancelled' ||
+            currentDeal.status === 'rejected') && (
+            <button type="button" className="qc-2d-btn-outline full" onClick={closeSheet}>
+              Close
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

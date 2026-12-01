@@ -1,0 +1,254 @@
+import React from 'react';
+import { useDB, useMe, useRole } from '../context/DBContext';
+import { useUI } from '../context/UIContext';
+import { inr, initials } from '../data/store';
+import {
+  PinIcon,
+  SwitchIcon,
+  BellIcon,
+  BookOpenIcon,
+  HelpCircleIcon,
+  ShieldCheckIcon,
+  LogoutIcon,
+  SproutIcon,
+} from '../components/common/Icons';
+
+export default function Profile() {
+  const { db, setSession } = useDB();
+  const me = useMe();
+  const role = useRole();
+  const { openSheet, showToast } = useUI();
+
+  const handleLogout = () => {
+    setSession({ userId: null, role: 'buyer' });
+    showToast('Signed out of Verdant Vision', 'info');
+  };
+
+  const handleResetData = () => {
+    if (!window.confirm('Reset all demo data back to default state? This will clear all custom orders, listings, and wallet edits.')) return;
+    localStorage.removeItem('verdant_vision_v1');
+    window.location.reload();
+  };
+
+  const handleToggleRole = () => {
+    if (!me) return;
+    const nextRole = role === 'buyer' ? 'seller' : 'buyer';
+    if (!me.roles[nextRole]) {
+      openSheet('REGISTER', { initialRole: nextRole });
+      return;
+    }
+    setSession({ role: nextRole });
+    showToast(`Switched active profile to ${nextRole.toUpperCase()}`, 'success');
+  };
+
+  return (
+    <div className="view-enter qc-profile-page">
+      {/* Retro-Modern Editorial Header */}
+      <header className="qc-profile-header-bar">
+        <span className="qc-profile-kicker">01 // ACCOUNT LEDGER</span>
+        <h1 className="qc-profile-title">Member Profile</h1>
+      </header>
+
+      {/* Member Card or Guest Card */}
+      {me ? (
+        <section className="qc-profile-card">
+          <div className="qc-profile-top">
+            <div className="qc-profile-avatar">
+              {initials(me.name)}
+            </div>
+            <div className="qc-profile-meta">
+              <h2 className="qc-profile-name">{me.name}</h2>
+              <div className="qc-profile-contact">
+                +91 {me.mobile} • {me.email}
+              </div>
+              <div className="qc-profile-badges">
+                <span className="qc-pbadge area">
+                  <PinIcon size={10} color="#15803D" />
+                  <span>{me.area}</span>
+                </span>
+                {me.roles.buyer && (
+                  <span className={`qc-pbadge ${role === 'buyer' ? 'solid' : 'soft'}`}>
+                    Buyer
+                  </span>
+                )}
+                {me.roles.seller && (
+                  <span className={`qc-pbadge ${role === 'seller' ? 'solid' : 'soft'}`}>
+                    Grower
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="qc-profile-divider" />
+
+          <button
+            type="button"
+            className="qc-profile-switch-btn"
+            onClick={handleToggleRole}
+          >
+            <span className="qc-switch-btn-inner">
+              <SwitchIcon size={14} color="currentColor" />
+              <span>Switch to {role === 'buyer' ? 'Seller Hub' : 'Buyer View'}</span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </section>
+      ) : (
+        <section className="qc-profile-card guest">
+          <div className="qc-profile-guest-icon">
+            <SproutIcon size={28} color="#15803D" />
+          </div>
+          <h2 className="qc-profile-name" style={{ textAlign: 'center' }}>
+            Verdant Member Access
+          </h2>
+          <p className="qc-profile-guest-desc">
+            Hyperlocal terrace gardens in Chennai. Sign in to reserve organic harvest or sell yours.
+          </p>
+          <div className="qc-profile-guest-actions">
+            <button
+              type="button"
+              className="qc-profile-btn-primary"
+              onClick={() => openSheet('REGISTER')}
+            >
+              Create Account
+            </button>
+            <button
+              type="button"
+              className="qc-profile-btn-secondary"
+              onClick={() => openSheet('LOGIN')}
+            >
+              Log In
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Split Editorial Wallet Ledger */}
+      {me && (
+        <section className="qc-wallet-ledger" aria-label="Wallets Overview">
+          <div className="qc-wallet-cell">
+            <span className="qc-wallet-label">01 / BUYER WALLET</span>
+            <div className="qc-wallet-amt">{inr(me.buyerWallet)}</div>
+            <button
+              type="button"
+              className="qc-wallet-action"
+              onClick={() => openSheet('TOP_UP', { wallet: 'buyer' })}
+            >
+              + Add Funds
+            </button>
+          </div>
+
+          <div className="qc-wallet-cell">
+            <span className="qc-wallet-label">02 / GROWER WALLET</span>
+            <div className="qc-wallet-amt">{inr(me.sellerWallet)}</div>
+            <button
+              type="button"
+              className="qc-wallet-action"
+              onClick={() => openSheet('TOP_UP', { wallet: 'seller' })}
+            >
+              + Top Up
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Architectural Settings Menu */}
+      <div className="qc-profile-section-lbl">02 // PREFERENCES & TOOLS</div>
+      <nav className="qc-profile-menu" aria-label="Account Settings">
+        <button
+          type="button"
+          className="qc-pmenu-item"
+          onClick={() => openSheet('LOCATION')}
+        >
+          <div className="qc-pmenu-ic"><PinIcon size={16} color="#15803D" /></div>
+          <div className="qc-pmenu-text">
+            <strong>Change Neighbourhood</strong>
+            <small>{me ? me.area : db.session.guestArea || 'Guindy'}, Chennai</small>
+          </div>
+          <span className="qc-pmenu-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="qc-pmenu-item"
+          onClick={() => openSheet('NOTIFICATIONS')}
+        >
+          <div className="qc-pmenu-ic"><BellIcon size={16} color="#15803D" /></div>
+          <div className="qc-pmenu-text">
+            <strong>Notifications & Alerts</strong>
+            <small>Pickup requests, approvals & balance updates</small>
+          </div>
+          <span className="qc-pmenu-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="qc-pmenu-item"
+          onClick={() => openSheet('HOW_IT_WORKS')}
+        >
+          <div className="qc-pmenu-ic"><BookOpenIcon size={16} color="#15803D" /></div>
+          <div className="qc-pmenu-text">
+            <strong>How Verdant Vision Works</strong>
+            <small>₹2 deal reservation, pickup & 4h guarantee</small>
+          </div>
+          <span className="qc-pmenu-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="qc-pmenu-item"
+          onClick={() => openSheet('HELP_FAQ')}
+        >
+          <div className="qc-pmenu-ic"><HelpCircleIcon size={16} color="#15803D" /></div>
+          <div className="qc-pmenu-text">
+            <strong>Help & FAQs</strong>
+            <small>Terrace growing, purity checks & payouts</small>
+          </div>
+          <span className="qc-pmenu-arrow">→</span>
+        </button>
+
+        <a href="#/admin" className="qc-pmenu-item">
+          <div className="qc-pmenu-ic"><ShieldCheckIcon size={16} color="#15803D" /></div>
+          <div className="qc-pmenu-text">
+            <strong>Admin Console</strong>
+            <small>KPIs, verification queue & controls</small>
+          </div>
+          <span className="qc-pmenu-arrow">→</span>
+        </a>
+
+        <button
+          type="button"
+          className="qc-pmenu-item"
+          onClick={handleResetData}
+        >
+          <div className="qc-pmenu-ic"><SwitchIcon size={16} color="#15803D" /></div>
+          <div className="qc-pmenu-text">
+            <strong>Reset Demo Data</strong>
+            <small>Restore default Chennai growers and harvest</small>
+          </div>
+          <span className="qc-pmenu-arrow">→</span>
+        </button>
+
+        {me && (
+          <button
+            type="button"
+            className="qc-pmenu-item danger"
+            onClick={handleLogout}
+          >
+            <div className="qc-pmenu-ic danger"><LogoutIcon size={16} color="#0F291A" /></div>
+            <div className="qc-pmenu-text">
+              <strong>Sign Out</strong>
+              <small>Switch to another neighbour account</small>
+            </div>
+            <span className="qc-pmenu-arrow">→</span>
+          </button>
+        )}
+      </nav>
+
+      <div className="qc-profile-foot">
+        VERDANT VISION • HYPERLOCAL CHENNAI TERRACES
+      </div>
+    </div>
+  );
+}
