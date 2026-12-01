@@ -1,4 +1,4 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import gsap from 'gsap';
 import { useDB, useMe, useRole } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
@@ -12,6 +12,7 @@ import {
   PinIcon,
   LightningIcon,
   CrossIcon,
+  HeartIcon,
 } from '../common/Icons';
 
 const SEARCH_PRODUCE = [
@@ -33,9 +34,34 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
   const { openSheet } = useUI();
 
   const [termIdx, setTermIdx] = useState(0);
+  const [favCount, setFavCount] = useState(() => {
+    try {
+      const arr = JSON.parse(localStorage.getItem('vv_favs') || '[]');
+      return Array.isArray(arr) ? arr.length : 0;
+    } catch {
+      return 0;
+    }
+  });
   const termRef = useRef(null);
   const sheenRef = useRef(null);
   const searchBoxRef = useRef(null);
+
+  useEffect(() => {
+    const syncFavCount = () => {
+      try {
+        const arr = JSON.parse(localStorage.getItem('vv_favs') || '[]');
+        setFavCount(Array.isArray(arr) ? arr.length : 0);
+      } catch {
+        setFavCount(0);
+      }
+    };
+    window.addEventListener('vv-favs-changed', syncFavCount);
+    window.addEventListener('storage', syncFavCount);
+    return () => {
+      window.removeEventListener('vv-favs-changed', syncFavCount);
+      window.removeEventListener('storage', syncFavCount);
+    };
+  }, []);
 
   const isBuyer = role === 'buyer';
   const showSearch = currentView !== 'profile';
@@ -165,6 +191,26 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
               {(role || 'buyer').toUpperCase()}
             </span>
           )}
+
+          <button
+            type="button"
+            className="qc-wish-btn"
+            data-wishlist-target="true"
+            onClick={() => openSheet('WISHLIST')}
+            title="Saved Wishlist"
+            aria-label="Wishlist"
+          >
+            <HeartIcon
+              size={17}
+              filled={favCount > 0}
+              color={favCount > 0 ? '#16A34A' : '#475569'}
+            />
+            {favCount > 0 && (
+              <span className="qc-wish-badge">
+                {favCount > 9 ? '9+' : favCount}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"

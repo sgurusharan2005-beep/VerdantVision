@@ -4,6 +4,7 @@ import { useDB, useMe, useCart } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago } from '../../data/store';
 import { flyToCart } from '../../utils/flyToCart';
+import { flyToWishlist } from '../../utils/flyToWishlist';
 import {
   ProduceGraphic,
   HeartIcon,
@@ -118,6 +119,14 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
           className="qc-fav-btn"
           onClick={(e) => {
             e.stopPropagation();
+            if (!isFav) {
+              flyToWishlist(e.currentTarget);
+            }
+            gsap.fromTo(
+              e.currentTarget,
+              { scale: 0.78 },
+              { scale: 1, duration: 0.34, ease: 'back.out(2.2)', clearProps: 'transform' }
+            );
             onToggleFav(product.id);
           }}
           title={isFav ? 'Remove from wishlist' : 'Save to wishlist'}

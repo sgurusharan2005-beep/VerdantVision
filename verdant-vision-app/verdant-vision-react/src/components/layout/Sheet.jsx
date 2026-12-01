@@ -14,6 +14,7 @@ import AddProduce from '../seller/AddProduce';
 import Notifications from '../misc/Notifications';
 import HowItWorks from '../misc/HowItWorks';
 import HelpFAQ from '../misc/HelpFAQ';
+import WishlistSheet from '../misc/WishlistSheet';
 
 export default function Sheet() {
   const { sheet, closeSheet } = useUI();
@@ -103,6 +104,8 @@ export default function Sheet() {
         return <HowItWorks {...sheet.props} />;
       case 'HELP_FAQ':
         return <HelpFAQ {...sheet.props} />;
+      case 'WISHLIST':
+        return <WishlistSheet {...sheet.props} />;
       default:
         return null;
     }
