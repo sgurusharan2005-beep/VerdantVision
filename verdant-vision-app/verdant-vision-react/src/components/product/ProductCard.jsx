@@ -59,7 +59,6 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
         [cartKey]: newCart,
       },
     });
-    showToast(`Added ${product.name} to cart`, 'success');
   };
 
   const handleUpdateQty = (e, newQty) => {
@@ -71,7 +70,6 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
     let updated;
     if (newQty <= 0) {
       updated = currentCart.filter((item) => item.productId !== product.id);
-      showToast(`Removed ${product.name} from cart`, 'info');
     } else {
       updated = currentCart.map((item) =>
         item.productId === product.id ? { ...item, qty: Math.min(product.qty, newQty) } : item
