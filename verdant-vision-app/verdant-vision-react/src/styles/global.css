@@ -5440,11 +5440,12 @@ main {
 }
 
 .qc-island-pill {
+  position: relative;
+  overflow: hidden;
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px 8px 10px;
+  padding: 7px 14px 7px 9px;
   border-radius: 999px;
   background: linear-gradient(125deg, rgba(240, 253, 244, 0.94), rgba(220, 252, 231, 0.96));
   backdrop-filter: blur(14px) saturate(150%);
@@ -5459,7 +5460,30 @@ main {
   font-weight: 800;
   cursor: pointer;
   max-width: 100%;
-  will-change: transform, opacity;
+  will-change: transform, opacity, filter;
+}
+
+.qc-island-sheen {
+  position: absolute;
+  inset: -15% 0;
+  width: 50%;
+  background: linear-gradient(
+    105deg,
+    transparent 15%,
+    rgba(255, 255, 255, 0.8) 50%,
+    transparent 85%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qc-island-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .qc-island-pill.error {
