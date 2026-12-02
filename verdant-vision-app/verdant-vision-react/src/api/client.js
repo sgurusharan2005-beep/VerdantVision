@@ -127,6 +127,13 @@ export const api = {
   // Wallet
   topUpWallet: (wallet, amount) => request('/v1/wallet/topup', { method: 'POST', body: { wallet, amount } }),
 
+  // Real-time (Server-Sent Events) + Web Push
+  eventsUrl: (ticket) => `${BASE}/v1/events${ticket ? `?ticket=${encodeURIComponent(ticket)}` : ''}`,
+  streamTicket: () => request('/v1/events/ticket', { method: 'POST', body: {} }),
+  pushConfig: () => request('/v1/push/config'),
+  pushSubscribe: (sub) => request('/v1/push/subscriptions', { method: 'POST', body: sub }),
+  pushUnsubscribe: (endpoint) => request('/v1/push/unsubscribe', { method: 'POST', body: { endpoint } }),
+
   // Community & Grow Hub
   createPost: (text) => request('/v1/community/posts', { method: 'POST', body: { text } }),
   toggleLikePost: (id) => request(`/v1/community/posts/${id}/like`, { method: 'POST' }),

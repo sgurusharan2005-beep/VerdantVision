@@ -136,6 +136,41 @@ All routes are under `/v1/admin`. Each one requires the permission shown. The pe
 
 Permissions are resolved on every request from the role (built-in or custom, `settings.rbac`) plus the admin's personal overrides. `GET me` and `snapshot.me.permissions` return the effective list, so the portal shows exactly what the API allows.
 
+## Product photos
+
+Every product carries three photo fields:
+
+| Field | Contents |
+|---|---|
+| `images` | The grower's own uploads. These are the only photos stored on the listing. |
+| `coverImage` | The common catalogue photo for the crop, or `null` for crops outside the catalogue. |
+| `gallery` | What buyers see, in order: `coverImage` first, then `images`. |
+
+The crop comes from `catalogSlug` in the create/update body, or is matched from the listing name ("Thakkali" → `tomato`). A listing still needs at least one photo of the grower's own. `GET /v1/meta` returns `catalog: [{ slug, name, category, unit, image }]`.
+
+## Real-time and push
+
+The server sends change signals, not data. Clients react by refetching through the normal endpoints.
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/v1/events/ticket` | Bearer (optional) | Returns `{ ticket, expiresIn: 60 }`. |
+| GET | `/v1/events?ticket=…` | ticket | Server-Sent Events. Without a ticket, the stream is a guest stream (public changes only). |
+| POST | `/v1/admin/events/ticket` | admin Bearer | Returns a staff stream ticket. |
+| GET | `/v1/admin/events?ticket=…` | ticket | Staff stream: every change. |
+| GET | `/v1/push/config` | — | Returns `{ enabled, publicKey }` (VAPID). |
+| POST | `/v1/push/subscriptions` | Bearer | Body `{ endpoint, keys: { p256dh, auth } }`: the browser's `PushSubscription.toJSON()`. |
+| POST | `/v1/push/unsubscribe` | — | Body `{ endpoint }`. Called on sign-out. |
+
+Stream events:
+
+- `ready`: `{ at, live }`, sent on connect. Refetch once after a reconnect.
+- `change`: `{ topics: ['products', 'deals', …], notifications?: [ids] }`, coalesced over 250 ms.
+
+Streams end after 30 minutes. Reconnect with a new ticket.
+
+Every row inserted into `notifications` is also sent as a push to the person's registered devices. This covers deal updates, admin messages, broadcasts and verification results.
+
 ## Internal
 
-`POST /internal/jobs/:name` with `Authorization: Bearer <JOBS_TOKEN>`. The available jobs are `auto-verify` and `housekeeping`.
+`POST /internal/jobs/:name` with `Authorization: Bearer <JOBS_TOKEN>`. The available jobs are `auto-verify`, `push` and `housekeeping`.

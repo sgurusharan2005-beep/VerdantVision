@@ -4,6 +4,7 @@ import { useUI } from '../../context/UIContext';
 import { CATALOG, METHODS, SLOTS, UNITS } from '../../data/constants';
 import { inr, catalogFind, todayISO } from '../../data/store';
 import { api } from '../../api/client';
+import { getProducePhoto } from '../../data/produceImages';
 import { CameraIcon, SearchIcon, CheckCircleIcon, SproutIcon, ProduceGraphic } from '../common/Icons';
 
 export default function AddProduce() {
@@ -92,6 +93,10 @@ export default function AddProduce() {
 
   const handleStartVerification = (e) => {
     e.preventDefault();
+    if (!photos.length) {
+      showToast('Add at least one photo of your own harvest', 'error');
+      return;
+    }
     setStep(2);
 
     // Simulate verification pipeline
@@ -133,6 +138,8 @@ export default function AddProduce() {
         name: customName.trim(),
         category: selectedCatalog.cat,
         emoji: selectedCatalog.emoji,
+        // Common catalogue photo for this crop is shown to buyers first; ours follow.
+        catalogSlug: selectedCatalog.slug,
         unit,
         images: uploadedImages,
         price: Number(price),
@@ -199,7 +206,14 @@ export default function AddProduce() {
             {/* Photos Upload */}
             <div style={{ marginBottom: '16px' }}>
               <label className="lbl" style={{ marginBottom: '6px', display: 'block' }}>Harvest Photos (Up to 4)</label>
+              <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '0 0 8px' }}>
+                Buyers see the standard {selectedCatalog.name} photo first, then your photos as proof of your harvest.
+              </p>
               <div className="photo-grid">
+                <div className="photo" title="Standard catalogue photo (shown first)" style={{ opacity: 0.9 }}>
+                  <img src={getProducePhoto(selectedCatalog.name, selectedCatalog.cat)} alt={`${selectedCatalog.name} catalogue`} />
+                  <span style={{ position: 'absolute', left: 4, bottom: 4, fontSize: '10px', fontWeight: 700, background: 'rgba(255,255,255,.9)', borderRadius: 6, padding: '1px 5px' }}>1st · catalogue</span>
+                </div>
                 {photos.map((src, i) => (
                   <div key={i} className="photo">
                     <img src={src} alt="Uploaded harvest" />

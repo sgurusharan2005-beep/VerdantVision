@@ -12,12 +12,14 @@ const hashCode = (mobile, purpose, code) => hmac(config.OTP_SECRET, `${mobile}:$
 const HOURLY_CAP = 8; // per mobile number, stops SMS-pumping abuse
 
 export async function requestOtp(mobile, purpose, ip) {
-  const last = await db('otp_codes').where({ mobile }).orderBy('createdAt', 'desc').first('createdAt');
-  if (last && Date.now() - last.createdAt < config.OTP_RESEND_SECONDS * 1000) {
-    const wait = Math.ceil((config.OTP_RESEND_SECONDS * 1000 - (Date.now() - last.createdAt)) / 1000);
-    throw tooMany(`Please wait ${wait} seconds before requesting another code.`, wait);
+  // created_at is set by the database clock, so compare against the database clock too:
+  // an API host whose clock drifts (laptop, container without NTP) must not stretch the wait.
+  const last = await db('otp_codes').where({ mobile }).orderBy('createdAt', 'desc')
+    .first(db.raw('ceil(extract(epoch from (created_at + make_interval(secs => ?) - now())))::int as wait', [config.OTP_RESEND_SECONDS]));
+  if (last && last.wait > 0) {
+    throw tooMany(`Please wait ${last.wait} seconds before requesting another code.`, last.wait);
   }
-  const [{ n }] = await db('otp_codes').where({ mobile }).where('createdAt', '>', new Date(Date.now() - 3600e3)).count({ n: '*' });
+  const [{ n }] = await db('otp_codes').where({ mobile }).where('createdAt', '>', db.raw("now() - interval '1 hour'")).count({ n: '*' });
   if (n >= HOURLY_CAP) throw tooMany('Too many codes requested for this number. Try again in an hour.', 3600);
 
   const code = String(randomInt(0, 10 ** config.OTP_LENGTH)).padStart(config.OTP_LENGTH, '0');

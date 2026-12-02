@@ -1,0 +1,14 @@
+{
+  "name": "Verdant Vision — Fresh Hyperlocal Harvest",
+  "short_name": "Verdant Vision",
+  "description": "Buy and sell fresh, pesticide-free terrace harvest from your neighbours.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#26A541",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -21,7 +21,7 @@ export default function Broadcasts() {
 
   return (
     <>
-      <PageHead kicker="Communication" title="Broadcasts" sub="In-app announcements: a notification for every user in the audience plus a banner on their home screen until you end it." />
+      <PageHead kicker="Communication" title="Broadcasts" sub="Announcements: an in-app notification and a push alert (on devices where the user turned alerts on) for every user in the audience, plus a banner on their home screen until you end it." />
       <div className="grid-2">
         <Card title="New broadcast">
           <Field label="Title" hint={`${form.title.length}/60`}><input className="input" maxLength={60} value={form.title} onChange={e => set('title', e.target.value)} placeholder="e.g. Monsoon tip: raise your pots" /></Field>

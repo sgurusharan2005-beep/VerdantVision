@@ -2,7 +2,6 @@ import React from 'react';
 import { useDB, useMe, useRole } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { inr, initials } from '../data/store';
-import { api, setToken } from '../api/client';
 import {
   PinIcon,
   SwitchIcon,
@@ -14,7 +13,7 @@ import {
 } from '../components/common/Icons';
 
 export default function Profile() {
-  const { db, setSession, signOut, refreshDB, backendStatus } = useDB();
+  const { db, setSession, signOut, backendStatus } = useDB();
   const me = useMe();
   const role = useRole();
   const { openSheet, showToast } = useUI();
@@ -27,8 +26,7 @@ export default function Profile() {
   const handleResetData = async () => {
     if (!window.confirm('Clear cached browser state and reload fresh data from the server?')) return;
     localStorage.removeItem('verdant_vision_v1');
-    setToken('');
-    await refreshDB();
+    await signOut(); // also stops this account's pushes on this device
     showToast('Local session & cache cleared', 'info');
   };
 

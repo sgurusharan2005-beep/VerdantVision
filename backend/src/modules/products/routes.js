@@ -96,6 +96,7 @@ const detailsSchema = z.object({
   methods: z.array(z.string().trim().max(40)).max(12).default([]),
   pesticideFree: z.literal(true, { error: 'Please confirm the pesticide-free assurance' }),
   emoji: z.string().trim().max(12).optional(),
+  catalogSlug: z.string().trim().max(40).optional(),   // crop picked in the app; unknown slugs fall back to matching the name
   // Optional: price step in the same request (the React app's one-step form).
   price: z.coerce.number().positive('Enter a price above ₹0').max(100000, 'That price looks too high').optional(),
   qty: z.coerce.number().min(0).max(100000).optional(),

@@ -22,9 +22,15 @@ import config from '../config/index.js';
 
 const trim = s => s.replace(/\/+$/, '');
 
+/** Public base URL for stored objects. Pure config, so it's usable synchronously (DTOs). */
+export const storageBaseUrl = () => (config.STORAGE_DRIVER === 's3'
+  ? trim(config.S3_PUBLIC_BASE_URL || (config.S3_ENDPOINT ? `${trim(config.S3_ENDPOINT)}/${config.S3_BUCKET}` : `https://${config.S3_BUCKET}.s3.${config.S3_REGION}.amazonaws.com`))
+  : `${trim(config.PUBLIC_URL)}/files`);
+export const publicUrl = key => `${storageBaseUrl()}/${key}`;
+
 function localDriver() {
   const root = resolve(config.rootDir, config.STORAGE_LOCAL_DIR);
-  const baseUrl = `${trim(config.PUBLIC_URL)}/files`;
+  const baseUrl = storageBaseUrl();
   const full = key => {
     const p = resolve(root, key);
     if (!p.startsWith(root + sep)) throw new Error('Invalid storage key'); // no path traversal
@@ -55,8 +61,7 @@ async function s3Driver() {
     ...(config.S3_ACCESS_KEY_ID ? { credentials: { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY } } : {})
   });
   const Bucket = config.S3_BUCKET;
-  const baseUrl = trim(config.S3_PUBLIC_BASE_URL
-    || (config.S3_ENDPOINT ? `${trim(config.S3_ENDPOINT)}/${Bucket}` : `https://${Bucket}.s3.${config.S3_REGION}.amazonaws.com`));
+  const baseUrl = storageBaseUrl();
   return {
     name: 's3',
     baseUrl,

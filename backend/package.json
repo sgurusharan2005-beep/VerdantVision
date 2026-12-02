@@ -18,11 +18,12 @@
     "db:seed": "node scripts/seed.js",
     "db:reset": "node scripts/migrate.js reset && node scripts/seed.js",
     "db:import": "node scripts/import-backup.js",
-    "setup": "npm run db:create && npm run db:migrate && npm run db:seed",
+    "setup": "npm run db:create && npm run db:migrate && npm run catalog:sync && npm run db:seed",
     "job": "node scripts/run-job.js",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "check:env": "node scripts/check-env.js",
-    "supabase:setup": "node scripts/supabase-setup.js"
+    "supabase:setup": "node scripts/supabase-setup.js",
+    "catalog:sync": "node scripts/catalog-sync.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",
@@ -37,6 +38,7 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {

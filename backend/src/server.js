@@ -8,6 +8,8 @@ catch (err) { console.error(err.code === 'CONFIG_INVALID' ? err.message : err); 
 const { default: logger } = await import('./lib/logger.js');
 const { default: db, ping } = await import('./db/index.js');
 const { createApp } = await import('./app.js');
+const { startRealtime, stopRealtime } = await import('./realtime/index.js');
+const { startPushOutbox, stopPushOutbox } = await import('./realtime/push-outbox.js');
 
 async function main() {
   try { await ping(); }
@@ -24,6 +26,9 @@ async function main() {
   server.keepAliveTimeout = 65000; // longer than AWS ALB (60 s) idle timeout, avoids 502s on reused connections
   server.headersTimeout = 66000;
 
+  startRealtime();                       // LISTEN for database changes → SSE streams
+  startPushOutbox().catch(err => logger.error({ err }, 'push outbox failed to start'));
+
   let closing = false;
   const shutdown = signal => {
     if (closing) return;
@@ -31,7 +36,11 @@ async function main() {
     logger.info({ signal }, 'Shutting down: draining connections');
     const force = setTimeout(() => { logger.error('Forced exit after 25 s'); process.exit(1); }, 25000);
     force.unref();
+    stopPushOutbox();
+    // SSE streams never finish on their own: end them so server.close() can complete.
+    const realtimeClosed = stopRealtime();
     server.close(async () => {
+      await realtimeClosed;
       await db.destroy().catch(() => {});
       logger.info('Shutdown complete');
       process.exit(0);

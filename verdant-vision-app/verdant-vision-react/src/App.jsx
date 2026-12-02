@@ -23,6 +23,22 @@ export default function App() {
   const role = useRole();
   const { openSheet, showToast } = useUI();
 
+  // Live notifications: toast new ones while the app is open; a tapped push opens the list.
+  useEffect(() => {
+    const onNew = (e) => {
+      const list = e.detail || [];
+      const n = list[0];
+      if (n) showToast(list.length > 1 ? `${n.title} (+${list.length - 1} more)` : `${n.title}${n.body ? ' — ' + n.body : ''}`, 'info', 5000);
+    };
+    const onSw = (e) => { if (e.data?.type === 'vv:open-notifications') openSheet('NOTIFICATIONS'); };
+    window.addEventListener('vv:notifications', onNew);
+    navigator.serviceWorker?.addEventListener('message', onSw);
+    return () => {
+      window.removeEventListener('vv:notifications', onNew);
+      navigator.serviceWorker?.removeEventListener('message', onSw);
+    };
+  }, [openSheet, showToast]);
+
   // Search query state for Flipkart searchbar
   const [searchQuery, setSearchQuery] = useState('');
 

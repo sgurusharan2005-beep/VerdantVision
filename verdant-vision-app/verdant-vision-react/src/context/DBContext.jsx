@@ -2,6 +2,8 @@ import React, { createContext, useContext, useReducer, useEffect, useCallback, u
 import { loadDB, saveDB } from '../data/store';
 import { CFG } from '../data/constants';
 import { api, getToken, setToken } from '../api/client';
+import { connectLive } from '../realtime/live';
+import { syncPush, forgetPushDevice } from '../realtime/push';
 
 const DBContext = createContext(null);
 
@@ -74,6 +76,41 @@ export function DBProvider({ children }) {
     refreshDB();
   }, [refreshDB]);
 
+  /* ---- Live updates: server change signals → one debounced refetch ----
+     Reconnects whenever the signed-in account changes (the stream is per person). */
+  const [liveStatus, setLiveStatus] = useState('connecting');
+  const signedInId = state.db?.session?.userId || null;
+  useEffect(() => {
+    let timer = null;
+    const pendingNotes = new Set();
+    const refetch = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const ids = [...pendingNotes];
+        pendingNotes.clear();
+        const data = await refreshDB();
+        // Tell the UI about brand-new notifications so it can show them in-app.
+        const fresh = ids.length ? (data?.notifications || []).filter((n) => ids.includes(n.id)) : [];
+        if (fresh.length) window.dispatchEvent(new CustomEvent('vv:notifications', { detail: fresh }));
+      }, 200);
+    };
+    const stop = connectLive({
+      onChange: (evt) => { (evt.notifications || []).forEach((id) => pendingNotes.add(id)); refetch(); },
+      onReady: refetch,
+      onStatus: setLiveStatus,
+    });
+    // A push arrived while the app is open (service worker relays it): refresh too.
+    const onSwMessage = (e) => { if (e.data?.type === 'vv:push') refetch(); };
+    navigator.serviceWorker?.addEventListener('message', onSwMessage);
+    // Register this device for push if the person already allowed notifications.
+    if (signedInId) syncPush();
+    return () => {
+      stop();
+      clearTimeout(timer);
+      navigator.serviceWorker?.removeEventListener('message', onSwMessage);
+    };
+  }, [signedInId, refreshDB]);
+
   const setDB = (db) => dispatch({ type: 'SET_DB', db });
   const setSession = (session) => dispatch({ type: 'SET_SESSION', session });
 
@@ -97,13 +134,14 @@ export function DBProvider({ children }) {
   }, [state.db]);
 
   const signOut = useCallback(async () => {
+    await forgetPushDevice(); // while still signed in: stop this account's pushes on this device
     setToken('');
     dispatch({ type: 'SET_SESSION', session: { userId: null, role: 'buyer' } });
     await refreshDB();
   }, [refreshDB]);
 
   return (
-    <DBContext.Provider value={{ db: state.db, setDB, setSession, refreshDB, syncCart, signOut, backendStatus }}>
+    <DBContext.Provider value={{ db: state.db, setDB, setSession, refreshDB, syncCart, signOut, backendStatus, liveStatus }}>
       {children}
     </DBContext.Provider>
   );

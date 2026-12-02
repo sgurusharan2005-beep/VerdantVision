@@ -1,19 +1,64 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useDB, useMe } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { ago } from '../../data/store';
 import { api } from '../../api/client';
+import { enablePush, pushPermission, pushSupported, needsHomeScreenInstall } from '../../realtime/push';
 import { BellIcon, SproutIcon } from '../common/Icons';
+
+/* Push opt-in. Browsers only allow the permission prompt from a tap, so it lives here
+   (where people look for alerts) instead of popping up on load. */
+function PushOptIn() {
+  const { showToast } = useUI();
+  const [perm, setPerm] = useState(pushPermission());
+  const [busy, setBusy] = useState(false);
+
+  if (perm === 'granted') return null;
+  const iosInstall = !pushSupported() && needsHomeScreenInstall();
+  if (perm === 'unsupported' && !iosInstall) return null;
+
+  const onEnable = async () => {
+    setBusy(true);
+    try {
+      await enablePush();
+      setPerm('granted');
+      showToast('Alerts are on for this device', 'success');
+    } catch (e) {
+      setPerm(pushPermission());
+      showToast(e.message || 'Could not turn on alerts', 'error', 5000);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="banner" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px', background: 'var(--vv-green-light)', borderRadius: 'var(--r)', padding: '12px' }}>
+      <BellIcon size={22} color="#26A541" />
+      <div style={{ flex: 1, fontSize: '13px' }}>
+        <strong>Get instant alerts</strong>
+        <div style={{ color: 'var(--muted)', fontSize: '12px' }}>
+          {iosInstall
+            ? 'On iPhone: tap Share → Add to Home Screen, open the app from there, then turn alerts on.'
+            : perm === 'denied'
+              ? 'Notifications are blocked for this site. Allow them in your browser settings.'
+              : 'Deal requests, order updates and messages from Verdant Vision — even when the app is closed.'}
+        </div>
+      </div>
+      {!iosInstall && perm !== 'denied' && (
+        <button type="button" className="btn btn-primary" style={{ padding: '8px 14px', fontSize: '13px' }} onClick={onEnable} disabled={busy}>
+          {busy ? '…' : 'Turn on'}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function Notifications() {
   const { db, setDB, refreshDB } = useDB();
   const me = useMe();
   const { closeSheet } = useUI();
 
-  const notifications = db.notifications || [
-    { id: 'n1', title: 'Welcome to Verdant Vision!', body: 'Discover freshly harvested organic vegetables from rooftop gardens across Chennai.', read: true, at: Date.now() - 3600e3 },
-    { id: 'n2', title: 'Terrace Weather Alert', body: 'Afternoon coastal sun expected in Adyar. Keep shade nets ready.', read: false, at: Date.now() - 7200e3 },
-  ];
+  const notifications = db.notifications || [];
 
   const handleMarkAllRead = async () => {
     const updated = notifications.map((n) => ({ ...n, read: true }));
@@ -36,6 +81,8 @@ export default function Notifications() {
       </div>
 
       <div className="sheet-body">
+        {me && <PushOptIn />}
+
         {notifications.length > 0 && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
             <button type="button" className="link-btn" onClick={handleMarkAllRead}>
@@ -49,18 +96,23 @@ export default function Notifications() {
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
               <BellIcon size={40} color="#94A3B8" />
             </div>
-            <div className="empty-title">All Caught Up</div>
-            <div className="empty-sub">No new notifications or alerts at this time.</div>
+            <div className="empty-title">{me ? 'All Caught Up' : 'Sign in to see your alerts'}</div>
+            <div className="empty-sub">
+              {me ? 'No new notifications or alerts at this time.' : 'Deal updates and messages appear here once you sign in.'}
+            </div>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {notifications.map((n) => (
               <div key={n.id} className={`notif ${!n.read ? 'unread' : ''}`}>
                 <div className="n-ic">
-                  <SproutIcon size={20} color="#26A541" />
+                  {n.icon ? <span style={{ fontSize: '18px' }}>{n.icon}</span> : <SproutIcon size={20} color="#26A541" />}
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div className="notif-title">{n.title}</div>
+                  <div className="notif-title">
+                    {n.title}
+                    {n.fromAdmin && <span className="badge badge-outline" style={{ marginLeft: '6px', fontSize: '10px' }}>Verdant Vision</span>}
+                  </div>
                   <div className="notif-body">{n.body}</div>
                   <div className="notif-when">{ago(n.at)}</div>
                 </div>

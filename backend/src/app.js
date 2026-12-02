@@ -20,6 +20,8 @@ import dealRoutes from './modules/deals/routes.js';
 import { walletRouter, webhookRouter } from './modules/wallet/routes.js';
 import adminRoutes from './modules/admin/index.js';
 import clientRoutes from './modules/client/routes.js';
+import { eventsRouter, pushRouter, adminEventsRouter } from './realtime/routes.js';
+import { realtimeStatus } from './realtime/index.js';
 
 export function createApp() {
   const app = express();
@@ -33,7 +35,8 @@ export function createApp() {
     autoLogging: { ignore: req => req.url.startsWith('/health') },
     quietReqLogger: true,
     customLogLevel: (req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'),
-    serializers: { req: req => ({ id: req.id, method: req.method, url: req.url }), res: res => ({ statusCode: res.statusCode }) }
+    // Stream tickets are short-lived, but still never written to logs.
+    serializers: { req: req => ({ id: req.id, method: req.method, url: req.url.replace(/([?&]ticket=)[^&]*/, '$1[redacted]') }), res: res => ({ statusCode: res.statusCode }) }
   }));
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors({
@@ -51,7 +54,7 @@ export function createApp() {
     try { await ping(); res.json({ status: 'ok', db: 'ok' }); } catch { res.status(503).json({ status: 'unavailable', db: 'down' }); }
   });
   app.get('/health/ready', async (req, res) => {
-    try { await ping(); res.json({ status: 'ok', db: 'ok' }); }
+    try { await ping(); res.json({ status: 'ok', db: 'ok', realtime: realtimeStatus() }); }
     catch (err) { req.log.error({ err }, 'readiness failed'); res.status(503).json({ status: 'unavailable', db: 'down' }); }
   });
 
@@ -62,6 +65,9 @@ export function createApp() {
   app.use('/v1', apiLimiter);
 
   app.use('/v1/meta', metaRoutes);
+  app.use('/v1/events', eventsRouter);             // Server-Sent Events: live updates for the customer app
+  app.use('/v1/push', pushRouter);                 // Web Push subscriptions
+  app.use('/v1/admin/events', adminEventsRouter);  // before /v1/admin: streams open with a ticket, not a Bearer header
   app.use('/v1', clientRoutes); // bootstrap, demo-login, cart, instant top-up, community, crops
   app.use('/v1/auth', authRoutes);
   app.use('/v1/uploads', uploadRouter);

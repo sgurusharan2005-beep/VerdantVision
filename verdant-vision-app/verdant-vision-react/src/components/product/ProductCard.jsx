@@ -4,6 +4,7 @@ import { useDB, useMe, useCart } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago } from '../../data/store';
 import { flyToCart } from '../../utils/flyToCart';
+import { productCover } from '../../data/productPhotos';
 import { flyToWishlist } from '../../utils/flyToWishlist';
 import {
   ProduceGraphic,
@@ -82,8 +83,8 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
     >
       {/* Visual Product Box */}
       <div className="qc-img-box" ref={imgBoxRef}>
-        {product.images && product.images[0] ? (
-          <img src={product.images[0]} alt={product.name} loading="lazy" />
+        {productCover(product) ? (
+          <img src={productCover(product)} alt={product.name} loading="lazy" />
         ) : (
           <div className="qc-vector-wrap">
             <ProduceGraphic name={product.name} category={product.category} />

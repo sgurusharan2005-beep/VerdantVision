@@ -5,6 +5,7 @@ import { useUI } from '../context/UIContext';
 import { CATS } from '../data/constants';
 import { distKm, fmtKm, ago, areaByName, inr } from '../data/store';
 import { getCategoryPhoto, getProducePhoto } from '../data/produceImages';
+import { productCover } from '../data/productPhotos';
 import ProductCard from '../components/product/ProductCard';
 import {
   AllCategorySvg,
@@ -50,7 +51,7 @@ export default function BuyerHome({ searchQuery = '' }) {
     return sorted.slice(0, 5).map((p) => {
       const seller = Array.isArray(db?.users) ? db.users.find((u) => u.id === p.sellerId) : null;
       const dist = seller ? fmtKm(distKm(activeArea, seller)) : 'Nearby';
-      const photo = p.images?.[0] || getProducePhoto(p.name, p.category);
+      const photo = productCover(p);
       return {
         ...p,
         sellerArea: seller?.area || activeAreaName,

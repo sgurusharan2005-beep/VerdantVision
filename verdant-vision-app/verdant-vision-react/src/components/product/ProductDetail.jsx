@@ -3,16 +3,21 @@ import { useDB, useMe, useCart, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago, fmtDate, initials } from '../../data/store';
 import { SLOTS } from '../../data/constants';
+import { productGallery, photoLabel } from '../../data/productPhotos';
 import { ProduceGraphic, ShieldCheckIcon, StarIcon, ClockIcon, PinIcon, SproutIcon, CartIcon } from '../common/Icons';
 
-export default function ProductDetail({ product }) {
+export default function ProductDetail({ product: opened }) {
   const { db, syncCart } = useDB();
+  // Follow live updates (stock, price, status) while the sheet is open.
+  const product = db.products?.find((p) => p.id === opened.id) || opened;
   const me = useMe();
   const cart = useCart();
   const rules = useSettings();
   const { openSheet, closeSheet, showToast } = useUI();
 
   const [qty, setQty] = useState(1);
+  const gallery = productGallery(product);
+  const [slide, setSlide] = useState(0);
   const seller = db.users.find((u) => u.id === product.sellerId);
   const cartKey = db.session.userId || 'guest';
   const inCart = cart.some((item) => item.productId === product.id);
@@ -90,11 +95,12 @@ export default function ProductDetail({ product }) {
             padding: '20px',
           }}
         >
-          {product.images && product.images[0] ? (
+          {gallery[slide] ? (
             <img
-              src={product.images[0]}
-              alt={product.name}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              key={gallery[slide]}
+              src={gallery[slide]}
+              alt={`${product.name} — ${photoLabel(product, slide)}`}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
             />
           ) : (
             <div style={{ width: '130px', height: '130px' }}>
@@ -110,7 +116,34 @@ export default function ProductDetail({ product }) {
             )}
             <span className="badge badge-blue">✓ Verified {product.verifyId}</span>
           </div>
+          {gallery.length > 1 && (
+            <span className="badge badge-outline" style={{ position: 'absolute', top: '12px', left: '12px', background: 'rgba(255,255,255,.92)' }}>
+              {photoLabel(product, slide)} · {slide + 1}/{gallery.length}
+            </span>
+          )}
         </div>
+
+        {/* Gallery: catalogue photo first, then the grower's own harvest photos */}
+        {gallery.length > 1 && (
+          <div role="tablist" aria-label="Product photos" style={{ display: 'flex', gap: '8px', margin: '-6px 0 16px', overflowX: 'auto' }}>
+            {gallery.map((src, i) => (
+              <button
+                key={src}
+                type="button"
+                role="tab"
+                aria-selected={i === slide}
+                aria-label={`${photoLabel(product, i)} ${i + 1}`}
+                onClick={() => setSlide(i)}
+                style={{
+                  flex: '0 0 64px', height: '64px', padding: 0, borderRadius: '10px', overflow: 'hidden', cursor: 'pointer',
+                  border: i === slide ? '2px solid var(--vv-green)' : '2px solid transparent', background: '#F4FBF6',
+                }}
+              >
+                <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Pricing & Stock */}
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>

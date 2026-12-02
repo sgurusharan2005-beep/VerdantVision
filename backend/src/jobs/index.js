@@ -9,10 +9,15 @@
    ===================================================================== */
 import db from '../db/index.js';
 import { settleAutoVerify } from '../modules/products/service.js';
+import { drainPush } from '../realtime/push-outbox.js';
 
 export const JOBS = {
   /** Approve listings whose automatic photo check is due (also happens lazily on read). Every minute. */
   'auto-verify': async () => ({ approved: await settleAutoVerify() }),
+
+  /** Send pending push notifications. API instances do this instantly via the realtime feed;
+      schedule it every minute as the safety net on platforms that pause idle instances. */
+  push: async () => drainPush(),
 
   /** Delete spent OTPs and dead sessions. Daily. */
   housekeeping: async () => {

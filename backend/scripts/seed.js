@@ -8,6 +8,7 @@ import db from '../src/db/index.js';
 import config from '../src/config/index.js';
 import { AREAS, DEFAULT_RULES, DEFAULT_ADMIN_CONFIG } from '../src/domain/constants.js';
 import { newId, newVerifyId } from '../src/lib/util.js';
+import { resolveCatalogSlug } from '../src/domain/catalog.js';
 
 const log = m => console.log(`  ${m}`);
 const DAY = 86400e3, now = Date.now();
@@ -95,7 +96,7 @@ async function seedMarketplace() {
   ];
   const P = (sellerId, name, price, qty, slots, harvestAgo, desc, methods = ['Compost']) => {
     const [category, emoji, unit] = CATALOG[name];
-    return { id: newId('p'), sellerId, name, category, emoji, unit, price, qty, slots: JSON.stringify(slots), harvestDate: at(now - harvestAgo * DAY),
+    return { id: newId('p'), sellerId, name, category, emoji, unit, catalogSlug: resolveCatalogSlug(name), price, qty, slots: JSON.stringify(slots), harvestDate: at(now - harvestAgo * DAY),
       description: desc, pesticideFree: true, methods: JSON.stringify(methods), status: 'live', verifyId: newVerifyId(), verifiedAt: at(now - harvestAgo * DAY), createdAt: at(now - harvestAgo * DAY - 2 * 3600e3) };
   };
   const products = [

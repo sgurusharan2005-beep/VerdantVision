@@ -4,6 +4,7 @@ import { DBProvider } from './context/DBContext';
 import { UIProvider } from './context/UIContext';
 import App from './App';
 import './styles/global.css';
+import { registerServiceWorker } from './realtime/push';
 import { SproutIcon, AlertCircleIcon } from './components/common/Icons';
 
 class ErrorBoundary extends React.Component {
@@ -52,6 +53,9 @@ class ErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+
+// Service worker: shows push notifications even when the app is closed.
+registerServiceWorker();
 
 const container = document.getElementById('root');
 const root = createRoot(container);

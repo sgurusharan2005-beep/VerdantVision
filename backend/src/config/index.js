@@ -82,6 +82,15 @@ const schema = z.object({
   S3_PUBLIC_BASE_URL: str(),                      // CDN or public bucket URL; empty = serve via signed URLs
   UPLOAD_MAX_MB: int(3, 1, 25),
 
+  // ---- Push notifications (browser Web Push, VAPID) ----
+  PUSH_DRIVER: z.enum(['none', 'webpush']).default('none'),
+  VAPID_PUBLIC_KEY: str(), VAPID_PRIVATE_KEY: str(),
+  VAPID_SUBJECT: str('mailto:admin@verdantvision.in'),  // contact push services can reach (mailto: or https:)
+
+  // ---- Real-time change feed (Postgres LISTEN/NOTIFY → Server-Sent Events) ----
+  REALTIME: bool(true),
+  REALTIME_HEARTBEAT_SEC: int(25, 5, 300),        // keeps proxies (ALB 60 s, Cloud Run, nginx) from closing idle streams
+
   // ---- Payments (wallet top-ups) ----
   PAYMENT_DRIVER: z.enum(['demo', 'razorpay']).default('demo'),
   RAZORPAY_KEY_ID: str(), RAZORPAY_KEY_SECRET: str(), RAZORPAY_WEBHOOK_SECRET: str(),
@@ -103,6 +112,8 @@ const schema = z.object({
   if (c.SMS_DRIVER === 'msg91' && !(c.MSG91_AUTH_KEY && c.MSG91_TEMPLATE_ID)) bad('SMS_DRIVER', 'msg91 needs MSG91_AUTH_KEY and MSG91_TEMPLATE_ID');
   if (c.PAYMENT_DRIVER === 'razorpay' && !(c.RAZORPAY_KEY_ID && c.RAZORPAY_KEY_SECRET && c.RAZORPAY_WEBHOOK_SECRET)) bad('PAYMENT_DRIVER', 'razorpay needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET');
   if (c.TOPUP_MIN > c.TOPUP_MAX) bad('TOPUP_MIN', 'must not exceed TOPUP_MAX');
+  if (c.PUSH_DRIVER === 'webpush' && !(c.VAPID_PUBLIC_KEY && c.VAPID_PRIVATE_KEY)) bad('PUSH_DRIVER', 'webpush needs VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (generate: npx web-push generate-vapid-keys)');
+  if (c.PUSH_DRIVER === 'webpush' && !/^(mailto:|https:)/.test(c.VAPID_SUBJECT)) bad('VAPID_SUBJECT', 'must start with mailto: or https:');
   if (c.NODE_ENV !== 'production') return;
   // Production guard rails: refuse to boot with settings that are only safe on a laptop.
   if (!c.DATABASE_URL) bad('DATABASE_URL', 'required in production');

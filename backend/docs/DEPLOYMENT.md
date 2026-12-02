@@ -86,6 +86,26 @@ Supabase is used as plain PostgreSQL + S3-compatible storage. The app does **not
    - If the photo URLs change host, update them with one SQL `replace()` on `products.images`, or keep a CDN hostname so they never change.
 3. Point the env vars at the new services and deploy the same image. No code changes.
 
+## Real-time and push
+
+**How it works.** A Postgres trigger (`vv_emit_change`) runs `pg_notify` on every committed write. Each API instance keeps one extra database connection that LISTENs and forwards those events to its Server-Sent Events streams. New `notifications` rows are sent as Web Push by an outbox: rows are claimed with `FOR UPDATE SKIP LOCKED`, so any number of instances deliver each push exactly once.
+
+**Database connection.** LISTEN needs a session-mode connection. That means one of: the direct connection, the Supabase Session Pooler (port 5432), RDS, or Cloud SQL. The transaction pooler (port 6543) and RDS Proxy pinning do not work. Count one extra connection per instance.
+
+**Load balancers.**
+- Streams send a heartbeat every `REALTIME_HEARTBEAT_SEC` (25 s), which keeps them under the AWS ALB 60 s idle timeout.
+- Streams close after 30 min and clients reconnect on their own.
+- Cloud Run: raise the request timeout to 3600 s.
+- Cloud Run, and any platform that pauses idle CPU: either enable "CPU always allocated", or schedule the `push` job every minute.
+
+**Web Push.**
+- Set `PUSH_DRIVER=webpush` with `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (`npx web-push generate-vapid-keys`).
+- Keep the keys forever. Rotating them invalidates every subscribed browser.
+- The customer app must be served over HTTPS (localhost is exempt).
+- iPhone users get pushes after adding the app to their Home Screen (iOS 16.4+).
+
+**Catalogue photos.** Run `npm run catalog:sync` on every deploy. It uploads `assets/catalog/*.webp` to `catalog/` in the photo bucket. Only the slug is stored on a listing, and the URL is derived from `S3_PUBLIC_BASE_URL`, so moving buckets or clouds needs no data migration.
+
 ## Production checklist
 
 - [ ] `NODE_ENV=production`. The server refuses to start with unsafe settings and lists them.
@@ -93,7 +113,9 @@ Supabase is used as plain PostgreSQL + S3-compatible storage. The app does **not
 - [ ] `CORS_ORIGINS` set to the exact customer and admin URLs.
 - [ ] `SMS_DRIVER` is twilio or msg91 (DLT template approved for India).
 - [ ] `PAYMENT_DRIVER=razorpay`, with the webhook `https://api…/v1/payments/webhooks/razorpay` subscribed to `payment.captured` and `payment.failed`.
-- [ ] `STORAGE_DRIVER=s3`.
+- [ ] `STORAGE_DRIVER=s3`, and `npm run catalog:sync` has run.
+- [ ] `PUSH_DRIVER=webpush` with permanent VAPID keys; the customer app is served over HTTPS.
+- [ ] `push` job scheduled every minute where idle CPU is paused (Cloud Run without "CPU always allocated").
 - [ ] Automated DB backups and point-in-time recovery are on.
 - [ ] `npm run check:env` passes inside the deployed environment.
 - [ ] Add a WAF rate rule (AWS WAF / Cloud Armor) in front of `/v1/auth/*`. The built-in limiter only counts per instance; OTP abuse is also capped in the database.

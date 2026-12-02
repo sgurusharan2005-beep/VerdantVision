@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useDB, getLastSync, isBackendOnline, syncFromServer } from '../data/store';
+import { useDB, getLastSync, isBackendOnline, isLive, syncFromServer } from '../data/store';
 import { stats } from '../data/selectors';
 import { activityFeed } from '../data/insights';
 import { riskCases } from '../data/risk';
@@ -20,10 +20,12 @@ function SyncDot() {
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 15e3); return () => clearInterval(t); }, []);
   const s = Math.round((Date.now() - getLastSync()) / 1000);
   const online = !!db && isBackendOnline();
+  const live = online && isLive();
   return (
-    <button type="button" className="sync" onClick={() => syncFromServer().catch(() => {})} title="Connected to shared backend API — click to sync now">
-      <i style={online ? undefined : { background: '#E8624A' }} />
-      {online ? `Live · synced ${s < 60 ? 'just now' : Math.round(s / 60) + ' min ago'}` : 'Offline'}
+    <button type="button" className="sync" onClick={() => syncFromServer().catch(() => {})}
+      title={live ? 'Real-time feed connected: changes appear within a second' : 'Real-time feed reconnecting: refreshing every 15 s — click to sync now'}>
+      <i style={!online ? { background: '#E8624A' } : live ? undefined : { background: '#E0A030' }} />
+      {!online ? 'Offline' : live ? 'Live' : `Syncing · ${s < 60 ? 'just now' : Math.round(s / 60) + ' min ago'}`}
     </button>
   );
 }

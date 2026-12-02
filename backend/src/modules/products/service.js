@@ -7,6 +7,7 @@ import { newId, newVerifyId } from '../../lib/util.js';
 import { rule, validation, notFound } from '../../lib/errors.js';
 import { notify, getSetting } from '../../domain/common.js';
 import { storage, sniffImage } from '../../adapters/storage.js';
+import { resolveCatalogSlug } from '../../domain/catalog.js';
 
 const AUTO_VERIFY_MS = 5200; // same delay as the marketplace's automatic check
 
@@ -24,6 +25,7 @@ export async function ingestImages(userId, images) {
   const out = [];
   for (const img of images) {
     if (typeof img !== 'string') throw validation('Invalid image.');
+    if (img.startsWith(`${s.baseUrl}/catalog/`)) continue; // the common catalogue photo is added by the API, never stored per listing
     if (img.startsWith(`${s.baseUrl}/`)) { out.push(img); continue; }
     const m = /^data:(image\/[\w.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(img);
     if (!m) throw validation('Images must be uploaded photos.', { fields: { images: 'Upload the photo again.' } });
@@ -57,6 +59,7 @@ export async function settleAutoVerify(sellerId = null) {
 /** Create or update the photo/details step. Verified growers skip the photo check. */
 export async function submitDetails(user, input, productId = null) {
   const images = await ingestImages(user.id, input.images);
+  if (!images.length) throw validation('Add at least one photo of your own harvest.', { fields: { images: 'Upload a photo you took.' } });
   const mode = await getSetting(db, 'verifyMode');
   return db.transaction(async trx => {
     let p = productId ? await trx('products').where({ id: productId, sellerId: user.id }).forUpdate().first() : null;
@@ -64,6 +67,7 @@ export async function submitDetails(user, input, productId = null) {
     if (p && p.status === 'pending') throw rule('These photos are already being checked.');
     const fields = {
       name: input.name, category: input.category, emoji: input.emoji, images: JSON.stringify(images),
+      catalogSlug: resolveCatalogSlug(input.name, input.catalogSlug),
       harvestDate: new Date(input.harvestDate), pesticideFree: true, methods: JSON.stringify(input.methods), updatedAt: trx.fn.now(),
       // Optional price step sent together with the photos (one-step form).
       ...(input.price ? { price: input.price, qty: input.qty ?? 0, slots: JSON.stringify(input.slots || []), description: input.desc ?? '' } : {})

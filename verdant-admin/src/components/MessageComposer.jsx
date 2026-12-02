@@ -53,7 +53,7 @@ export default function MessageComposer({ open, onClose, recipients, audience, t
   return (
     <Modal open={open} onClose={busy ? undefined : onClose} size="wide" title={<span className="row-tight"><Icon name="send" />Message {audience}</span>}
       footer={<>
-        <span className="hint grow">{list.length} recipient{list.length === 1 ? '' : 's'}{skipped ? ` · ${skipped} suspended skipped` : ''} · in-app notification</span>
+        <span className="hint grow">{list.length} recipient{list.length === 1 ? '' : 's'}{skipped ? ` · ${skipped} suspended skipped` : ''} · in-app notification + push alert</span>
         <Button onClick={onClose} disabled={busy}>Cancel</Button>
         <Button variant="primary" icon="send" loading={busy} onClick={send} disabled={!list.length}>{confirm ? `Yes, send to ${list.length}` : `Send to ${list.length}`}</Button>
       </>}>
