@@ -1275,7 +1275,7 @@ main {
   white-space: nowrap;
 }
 
-.qc-notif-btn, .qc-icon-btn {
+.qc-notif-btn, .qc-icon-btn, .qc-wish-btn {
   position: relative;
   width: 34px;
   height: 34px;
@@ -1286,11 +1286,30 @@ main {
   border: 1px solid #E2E8F0;
   border-radius: 50%;
   cursor: pointer;
+  flex: none;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
-.qc-notif-btn:hover, .qc-icon-btn:hover {
-  background: #F1F5F9;
-  border-color: #CBD5E1;
+.qc-notif-btn:hover, .qc-icon-btn:hover, .qc-wish-btn:hover {
+  background: #F0FDF4;
+  border-color: #86EFAC;
+}
+.qc-wish-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #16A34A;
+  color: #FFFFFF;
+  border: 1.5px solid #FFFFFF;
+  border-radius: 999px;
+  min-width: 16px;
+  height: 16px;
+  font-family: "Outfit", sans-serif;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
 }
 .qc-dot-badge, .qc-notif-badge {
   position: absolute;
@@ -2472,7 +2491,10 @@ main {
     padding: 4px 9px;
     font-size: 11.5px;
   }
-  .qc-notif-btn, .qc-icon-btn {
+  .qc-header-actions {
+    gap: 6px;
+  }
+  .qc-notif-btn, .qc-icon-btn, .qc-wish-btn {
     width: 32px;
     height: 32px;
   }
@@ -2987,7 +3009,7 @@ main {
 .qc-cart-tabs-bar {
   background: #FFFFFF;
   padding: 10px 14px;
-  border-bottom: 2px solid #0F172A;
+  border-bottom: 1.5px solid #BBF7D0;
 }
 
 .qc-cart-seg {
@@ -2997,7 +3019,7 @@ main {
   background: #ECFDF5;
   padding: 4px;
   border-radius: 13px;
-  border: 2px solid #0F172A;
+  border: 1.5px solid #16A34A;
 }
 
 .qc-cart-seg-btn {
@@ -3005,7 +3027,7 @@ main {
   border: none;
   border-radius: 9px;
   background: transparent;
-  color: #0F172A;
+  color: #0F291A;
   font-family: "Outfit", sans-serif;
   font-size: 13px;
   font-weight: 800;
@@ -3019,7 +3041,7 @@ main {
 .qc-cart-seg-btn.active {
   background: #16A34A;
   color: #FFFFFF;
-  box-shadow: 2px 2px 0px #0F172A;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.28);
 }
 
 .qc-cart-body {
@@ -3034,10 +3056,10 @@ main {
 
 .qc-cart-empty-card {
   background: #FFFFFF;
-  border: 2px solid #0F172A;
+  border: 1.5px solid #16A34A;
   border-radius: 18px;
   padding: 28px 18px;
-  box-shadow: 4px 4px 0px #0F172A;
+  box-shadow: 0 5px 16px rgba(22, 163, 74, 0.12), 0 2px 0 rgba(21, 128, 61, 0.22);
   text-align: center;
 }
 .qc-cart-empty-art {
@@ -3061,7 +3083,7 @@ main {
   max-width: 320px;
 }
 
-/* Visual Harvest Crate Stage */
+/* Visual Harvest Crate Stage (Green-Shaded Subtle Elevation) */
 .qc-crate-stage {
   background: #ECFDF5;
   background-image: repeating-linear-gradient(
@@ -3071,10 +3093,10 @@ main {
     transparent 10px,
     transparent 20px
   );
-  border: 2px solid #0F172A;
+  border: 1.5px solid #16A34A;
   border-radius: 18px;
   padding: 12px;
-  box-shadow: 4px 4px 0px #0F172A;
+  box-shadow: 0 5px 16px rgba(22, 163, 74, 0.14), 0 2px 0 rgba(21, 128, 61, 0.24);
 }
 
 .qc-crate-head {
@@ -3092,8 +3114,8 @@ main {
   letter-spacing: 0.06em;
   background: #16A34A;
   color: #FFFFFF;
-  border: 1.5px solid #0F172A;
-  box-shadow: 2px 2px 0px #0F172A;
+  border: 1.5px solid #14532D;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25);
   padding: 2px 9px;
   border-radius: 7px;
 }
@@ -3129,8 +3151,8 @@ main {
   height: 56px;
   border-radius: 14px;
   background: #F0FDF4;
-  border: 1.5px solid #0F172A;
-  box-shadow: 2.5px 2.5px 0px #0F172A;
+  border: 1.5px solid #22C55E;
+  box-shadow: 0 3px 8px rgba(22, 163, 74, 0.16);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3147,7 +3169,8 @@ main {
   border-radius: 999px;
   background: #16A34A;
   color: #FFFFFF;
-  border: 1.5px solid #0F172A;
+  border: 1.5px solid #FFFFFF;
+  box-shadow: 0 2px 5px rgba(21, 128, 61, 0.3);
   font-family: "Outfit", sans-serif;
   font-size: 10px;
   font-weight: 900;
@@ -3177,10 +3200,10 @@ main {
 
 .qc-cart-item {
   background: #FFFFFF;
-  border: 2px solid #0F172A;
+  border: 1.5px solid #86EFAC;
   border-radius: 16px;
   padding: 12px;
-  box-shadow: 3px 3px 0px #0F172A;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.11), 0 2px 0 rgba(22, 163, 74, 0.22);
 }
 
 .qc-cart-item-top {
@@ -3194,7 +3217,7 @@ main {
   height: 54px;
   border-radius: 12px;
   background: #F0FDF4;
-  border: 1.5px solid #0F172A;
+  border: 1.5px solid #86EFAC;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3275,8 +3298,8 @@ main {
   border-radius: 9px;
   background: #DCFCE7;
   color: #166534;
-  border: 1.5px solid #0F172A;
-  box-shadow: 2px 2px 0px #0F172A;
+  border: 1.5px solid #16A34A;
+  box-shadow: 0 2px 0 rgba(22, 163, 74, 0.26);
   font-family: "Outfit", sans-serif;
   font-size: 11.5px;
   font-weight: 800;
@@ -3288,17 +3311,17 @@ main {
   color: #0F172A;
 }
 .qc-cart-deal-btn:active {
-  transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0px #0F172A;
+  transform: translateY(1px);
+  box-shadow: none;
 }
 
 /* Summary & Wallet */
 .qc-cart-summary {
   background: #FFFFFF;
-  border: 2px solid #0F172A;
+  border: 1.5px solid #86EFAC;
   border-radius: 16px;
   padding: 13px 14px;
-  box-shadow: 3px 3px 0px #0F172A;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.11), 0 2px 0 rgba(22, 163, 74, 0.22);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -3344,14 +3367,16 @@ main {
   gap: 10px;
   padding: 11px 14px;
   border-radius: 14px;
-  border: 2px solid #0F172A;
-  box-shadow: 3px 3px 0px #0F172A;
+  border: 1.5px solid #22C55E;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.12), 0 2px 0 rgba(21, 128, 61, 0.22);
 }
 .qc-cart-wallet-bar.ok {
   background: #DCFCE7;
 }
 .qc-cart-wallet-bar.low {
   background: #FEE2E2;
+  border-color: #EF4444;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.12);
 }
 .qc-cart-wallet-lbl {
   display: block;
@@ -3389,10 +3414,10 @@ main {
   width: 100%;
   height: 46px;
   border-radius: 13px;
-  background: #22C55E;
-  color: #0F172A;
-  border: 2px solid #0F172A;
-  box-shadow: 3.5px 3.5px 0px #0F172A;
+  background: #16A34A;
+  color: #FFFFFF;
+  border: 1.5px solid #14532D;
+  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.28), 0 2px 0 #14532D;
   font-family: "Outfit", sans-serif;
   font-size: 14px;
   font-weight: 900;
@@ -3402,12 +3427,11 @@ main {
   transition: transform 0.12s, box-shadow 0.12s, background-color 0.12s;
 }
 .qc-cart-checkout-btn:hover:not(:disabled) {
-  background: #16A34A;
-  color: #FFFFFF;
+  background: #15803D;
 }
 .qc-cart-checkout-btn:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 1.5px 1.5px 0px #0F172A;
+  transform: translateY(1.5px);
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.2);
 }
 .qc-cart-checkout-btn:disabled {
   opacity: 0.55;
@@ -5323,4 +5347,222 @@ main {
 .qc-stack-dot.active {
   width: 14px;
   background: #16A34A;
+}
+
+/* ==========================================================================
+   REALISTIC 2D VECTOR PERSON + GSAP WORKSPACE SWITCH OVERLAY
+   ========================================================================== */
+
+.qc-switch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background-color: #F7FAF7;
+  background-image: radial-gradient(#BBF7D0 1.3px, transparent 1.3px);
+  background-size: 16px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  will-change: transform, opacity;
+}
+
+.qc-switch-card {
+  width: min(88vw, 330px);
+  background: #FFFFFF;
+  border: 1.5px solid #15803D;
+  border-radius: 20px;
+  padding: 20px 18px;
+  box-shadow: 0 10px 26px rgba(22, 163, 74, 0.14), 0 2px 0 rgba(21, 128, 61, 0.25);
+  text-align: center;
+}
+
+.qc-switch-stage {
+  margin: 10px auto 12px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qc-switch-title {
+  font-family: "Outfit", sans-serif;
+  font-size: 17px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #0F291A;
+  margin: 0 0 4px;
+}
+
+.qc-switch-sub {
+  font-size: 12px;
+  color: #4B6354;
+  margin: 0 0 14px;
+}
+
+.qc-switch-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #E9F5EC;
+  border: 1px solid #86EFAC;
+  overflow: hidden;
+}
+
+.qc-switch-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #16A34A, #22C55E);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+/* ==========================================================================
+   TOP DYNAMIC-ISLAND LIQUID-GLASS STATUS PILL (REPLACES GENERIC TOAST)
+   ========================================================================== */
+
+.qc-island-root {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: min(92vw, 380px);
+}
+
+.qc-island-pill {
+  position: relative;
+  overflow: hidden;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px 7px 9px;
+  border-radius: 999px;
+  background: linear-gradient(125deg, rgba(240, 253, 244, 0.94), rgba(220, 252, 231, 0.96));
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1.5px solid #16A34A;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 8px 22px rgba(22, 163, 74, 0.18);
+  color: #0F291A;
+  font-family: "Outfit", sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  max-width: 100%;
+  will-change: transform, opacity, filter;
+}
+
+.qc-island-sheen {
+  position: absolute;
+  inset: -15% 0;
+  width: 50%;
+  background: linear-gradient(
+    105deg,
+    transparent 15%,
+    rgba(255, 255, 255, 0.8) 50%,
+    transparent 85%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qc-island-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qc-island-pill.error {
+  background: linear-gradient(125deg, rgba(254, 242, 242, 0.95), rgba(254, 226, 226, 0.96));
+  border-color: #DC2626;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 22px rgba(220, 38, 38, 0.16);
+  color: #991B1B;
+}
+
+.qc-island-ic {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 1px solid rgba(22, 163, 74, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.qc-island-pill.error .qc-island-ic {
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+.qc-island-text {
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   DESKTOP HEADER: LARGER BRAND LOGO + ANIMATED TERRACE GARDEN SVG
+   ========================================================================== */
+
+.qc-header-terrace-slot {
+  display: none;
+}
+
+@media (min-width: 820px) {
+  .qc-header-left {
+    flex: 0 1 auto;
+    gap: 12px;
+  }
+  .qc-brand-badge {
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+    box-shadow: 3px 3px 0px #0F172A;
+  }
+  .qc-brand-badge svg {
+    width: 40px;
+    height: 40px;
+  }
+  .qc-loc-brand-title {
+    font-size: 18px;
+  }
+  .qc-brand-accent {
+    font-size: 16px;
+    padding: 2px 8px;
+    margin-left: 6px;
+  }
+  .qc-header-terrace-slot {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    padding: 0 10px;
+    min-width: 0;
+    height: 56px;
+    overflow: hidden;
+  }
+  .qc-header-terrace-svg {
+    width: 100%;
+    height: 56px;
+    max-width: 460px;
+    display: block;
+  }
 }

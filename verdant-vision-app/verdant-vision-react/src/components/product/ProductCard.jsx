@@ -4,6 +4,7 @@ import { useDB, useMe, useCart } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago } from '../../data/store';
 import { flyToCart } from '../../utils/flyToCart';
+import { flyToWishlist } from '../../utils/flyToWishlist';
 import {
   ProduceGraphic,
   HeartIcon,
@@ -51,8 +52,7 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
     }
     const currentCart = db?.carts?.[cartKey] || [];
     const newCart = [...currentCart, { productId: product.id, qty: 1 }];
-    syncCart(newCart);
-    showToast(`Added ${product.name} to cart`, 'success');
+    syncCart(newCart); // saves locally and to the server cart; the fly-to-cart animation is the feedback
   };
 
   const handleUpdateQty = (e, newQty) => {
@@ -64,7 +64,6 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
     let updated;
     if (newQty <= 0) {
       updated = currentCart.filter((item) => item.productId !== product.id);
-      showToast(`Removed ${product.name} from cart`, 'info');
     } else {
       updated = currentCart.map((item) =>
         item.productId === product.id ? { ...item, qty: Math.min(product.qty, newQty) } : item
@@ -106,6 +105,14 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
           className="qc-fav-btn"
           onClick={(e) => {
             e.stopPropagation();
+            if (!isFav) {
+              flyToWishlist(e.currentTarget);
+            }
+            gsap.fromTo(
+              e.currentTarget,
+              { scale: 0.78 },
+              { scale: 1, duration: 0.34, ease: 'back.out(2.2)', clearProps: 'transform' }
+            );
             onToggleFav(product.id);
           }}
           title={isFav ? 'Remove from wishlist' : 'Save to wishlist'}

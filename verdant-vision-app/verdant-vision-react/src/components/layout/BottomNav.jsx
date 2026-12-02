@@ -10,7 +10,7 @@ import {
   ProfileIcon,
 } from '../common/Icons';
 
-export default function BottomNav({ currentView, onSwitchRole }) {
+export default function BottomNav({ currentView, isSwitching = false, onSwitchRole }) {
   const { db } = useDB();
   const me = useMe();
   const role = useRole();
@@ -30,8 +30,9 @@ export default function BottomNav({ currentView, onSwitchRole }) {
     ? db.deals.filter((d) => d.sellerId === me.id && d.status === 'pending').length
     : 0;
 
-  const activeKey =
-    currentView === 'home' || currentView === 'cart' || currentView === 'revenue' || currentView === 'profile'
+  const activeKey = isSwitching
+    ? 'switch'
+    : currentView === 'home' || currentView === 'cart' || currentView === 'revenue' || currentView === 'profile'
       ? currentView
       : null;
 
@@ -101,10 +102,10 @@ export default function BottomNav({ currentView, onSwitchRole }) {
       }
 
       prevPosRef.current = { x: targetX, w: targetW };
-      prevViewRef.current = currentView;
+      prevViewRef.current = activeKey;
     };
 
-    const viewChanged = prevViewRef.current !== currentView;
+    const viewChanged = prevViewRef.current !== activeKey;
     updatePosition(viewChanged && Boolean(prevPosRef.current));
 
     const onResize = () => updatePosition(false);
@@ -171,7 +172,8 @@ export default function BottomNav({ currentView, onSwitchRole }) {
 
         <button
           type="button"
-          className="qc-dock-tab qc-dock-switch"
+          ref={(el) => { tabRefs.current.switch = el; }}
+          className={`qc-dock-tab qc-dock-switch ${isSwitching ? 'active' : ''}`}
           onClick={(e) => {
             const iconEl = e.currentTarget.querySelector('.qc-dock-icon');
             if (iconEl) {
@@ -186,7 +188,7 @@ export default function BottomNav({ currentView, onSwitchRole }) {
           title={`Switch to ${isBuyer ? 'Seller Hub' : 'Buyer View'}`}
         >
           <div className="qc-dock-icon">
-            <SwitchIcon size={20} color="#475569" />
+            <SwitchIcon size={20} color={isSwitching ? '#15803D' : '#475569'} />
           </div>
           <span className="qc-dock-label">{isBuyer ? 'Sell' : 'Buy'}</span>
         </button>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useLayoutEffect } from 'react';
+import React, { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'react';
 import gsap from 'gsap';
 import { useDB, useMe } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
@@ -211,6 +211,16 @@ export default function BuyerHome({ searchQuery = '' }) {
     }
   });
 
+  useEffect(() => {
+    const syncFavs = () => {
+      try {
+        setFavs(JSON.parse(localStorage.getItem('vv_favs') || '[]'));
+      } catch {}
+    };
+    window.addEventListener('vv-favs-changed', syncFavs);
+    return () => window.removeEventListener('vv-favs-changed', syncFavs);
+  }, []);
+
   const toggleFav = (productId) => {
     setFavs((prev) => {
       const next = prev.includes(productId)
@@ -218,6 +228,7 @@ export default function BuyerHome({ searchQuery = '' }) {
         : [...prev, productId];
       try {
         localStorage.setItem('vv_favs', JSON.stringify(next));
+        window.dispatchEvent(new Event('vv-favs-changed'));
       } catch {}
       return next;
     });

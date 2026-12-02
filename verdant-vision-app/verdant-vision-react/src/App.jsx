@@ -7,6 +7,7 @@ import BottomNav from './components/layout/BottomNav';
 import Sheet from './components/layout/Sheet';
 import Toast from './components/layout/Toast';
 import LaunchLoader from './components/layout/LaunchLoader';
+import SwitchWorkspaceOverlay from './components/layout/SwitchWorkspaceOverlay';
 import { SwitchIcon } from './components/common/Icons';
 
 import BuyerHome from './views/BuyerHome';
@@ -32,7 +33,8 @@ export default function App() {
   };
 
   const [currentRoute, setCurrentRoute] = useState(getRoute);
-  const [switching, setSwitching] = useState(false);
+  const [switchTarget, setSwitchTarget] = useState(null);
+  const [dockSwitching, setDockSwitching] = useState(false);
   const [launched, setLaunched] = useState(false);
 
   useEffect(() => {
@@ -53,18 +55,14 @@ export default function App() {
 
     const nextRole = role === 'buyer' ? 'seller' : 'buyer';
     if (!me.roles[nextRole]) {
-      // User hasn't registered for this role yet
       openSheet('REGISTER', { initialRole: nextRole });
       return;
     }
 
-    setSwitching(true);
+    setDockSwitching(true);
     setTimeout(() => {
-      setSession({ role: nextRole });
-      setSwitching(false);
-      showToast(`Switched to ${nextRole === 'seller' ? 'Seller Hub' : 'Buyer View'}`, 'success');
-      window.location.hash = '#/home';
-    }, 450);
+      setSwitchTarget(nextRole);
+    }, 300);
   };
 
   const renderView = () => {
@@ -114,6 +112,7 @@ export default function App() {
       {/* Bottom Nav Bar (Mobile & Tablet) */}
       <BottomNav
         currentView={currentRoute}
+        isSwitching={dockSwitching}
         onSwitchRole={handleSwitchRole}
       />
 
@@ -123,21 +122,19 @@ export default function App() {
       {/* Global Toast Notifications Container */}
       <Toast />
 
-      {/* Switching Role Animation Overlay */}
-      {switching && (
-        <div className="switch-overlay">
-          <div className="switch-so">
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px', animation: 'spin 1s linear infinite' }}>
-              <SwitchIcon size={44} color="#26A541" />
-            </div>
-            <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--ink)' }}>
-              Switching Workspace...
-            </h3>
-            <p style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '4px' }}>
-              Setting up your {role === 'buyer' ? 'Seller' : 'Buyer'} view
-            </p>
-          </div>
-        </div>
+      {/* Switching Role GSAP Animated Overlay */}
+      {switchTarget && (
+        <SwitchWorkspaceOverlay
+          targetRole={switchTarget}
+          onCommit={() => {
+            setSession({ role: switchTarget });
+            window.location.hash = '#/home';
+          }}
+          onDone={() => {
+            setSwitchTarget(null);
+            setDockSwitching(false);
+          }}
+        />
       )}
     </div>
   );
