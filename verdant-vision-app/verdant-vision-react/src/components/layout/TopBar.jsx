@@ -14,6 +14,7 @@ import {
   CrossIcon,
   HeartIcon,
 } from '../common/Icons';
+import TerraceHeaderArt from './TerraceHeaderArt';
 
 const SEARCH_PRODUCE = [
   '"Country Tomato"',
@@ -171,6 +172,9 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
             </div>
           </div>
         </div>
+
+        {/* Center Column (Desktop Only): Animated Comical Terrace Garden */}
+        <TerraceHeaderArt />
 
         {/* Right Column: User Actions (Wallet, Role, Notifications) */}
         <div className="qc-header-actions">
