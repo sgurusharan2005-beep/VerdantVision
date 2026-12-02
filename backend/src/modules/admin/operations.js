@@ -120,7 +120,9 @@ r.post('/products/:id/approve', perm('verify.manage'), async (req, res) => {
     if (s?.demo) Object.assign(patch, { status: 'live', price: p.price || 50, qty: p.qty || 3, slots: JSON.stringify(p.slots?.length ? p.slots : ['morning', 'evening']), description: p.description || 'Freshly harvested from my terrace.' });
     const [row] = await trx('products').where({ id: p.id }).update(patch).returning('*');
     await trx('users').where({ id: p.sellerId }).update({ verification: 'verified', updatedAt: trx.fn.now() });
-    await notify(trx, p.sellerId, 'seller', '🛡️', 'Verified Grower!', `Your ${p.name} photos passed verification. Add your price to publish.`, { product: p.id });
+    await notify(trx, p.sellerId, 'seller', '🛡️', 'Verified Grower!', row.status === 'verified'
+      ? `Your ${p.name} photos passed verification. Add your price to publish.`
+      : `Your ${p.name} photos passed verification and the listing is live for buyers nearby.`, { product: p.id });
     await audit(trx, ctx(req), 'Verification approved', `${p.name} by ${s?.name || '—'}${b.note ? ` — ${b.note}` : ''}`, { type: 'product', id: p.id, userId: p.sellerId });
     return row;
   });

@@ -62,7 +62,12 @@ function TicketPanel({ r, db, onClose }) {
 
       <h3 className="mt">Activity</h3>
       <ul className="notes">
-        {(r.notes || []).map(n => <li key={n.id} className={n.kind === 'internal' ? 'internal' : ''}><p>{n.text}</p><small>{n.kind === 'internal' ? '🔒 Internal · ' : '💬 Sent to user · '}{n.by} · {fmtDateTime(n.at)}</small></li>)}
+        {(r.notes || []).map(n => (
+          <li key={n.id} className={n.kind === 'internal' ? 'internal' : n.kind === 'customer' ? 'customer' : ''}>
+            <p>{n.text}</p>
+            <small>{n.kind === 'internal' ? '🔒 Internal · ' : n.kind === 'customer' ? '🙋 From customer · ' : '💬 Sent to user · '}{n.by} · {fmtDateTime(n.at)}</small>
+          </li>
+        ))}
         {!(r.notes || []).length && <li className="hint">No replies or notes yet.</li>}
       </ul>
     </Modal>

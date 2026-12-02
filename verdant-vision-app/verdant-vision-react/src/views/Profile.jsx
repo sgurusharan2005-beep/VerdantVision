@@ -8,6 +8,7 @@ import {
   BellIcon,
   BookOpenIcon,
   HelpCircleIcon,
+  MessageCircleIcon,
   LogoutIcon,
   SproutIcon,
 } from '../components/common/Icons';
@@ -16,6 +17,9 @@ export default function Profile() {
   const { db, setSession, signOut, backendStatus } = useDB();
   const me = useMe();
   const role = useRole();
+  const tickets = db?.tickets || [];
+  const needsReply = tickets.filter((t) => t.status === 'waiting').length;
+  const openRequests = tickets.filter((t) => !['resolved', 'closed'].includes(t.status)).length;
   const { openSheet, showToast } = useUI();
 
   const handleLogout = async () => {
@@ -205,6 +209,26 @@ export default function Profile() {
             <strong>Help & FAQs</strong>
             <small>Terrace growing, purity checks & payouts</small>
           </div>
+          <span className="qc-pmenu-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="qc-pmenu-item"
+          onClick={() => openSheet('SUPPORT')}
+        >
+          <div className="qc-pmenu-ic"><MessageCircleIcon size={16} color="#15803D" /></div>
+          <div className="qc-pmenu-text">
+            <strong>Help & Support</strong>
+            <small>
+              {needsReply
+                ? `${needsReply} request${needsReply > 1 ? 's' : ''} waiting for your reply`
+                : openRequests
+                  ? `${openRequests} open request${openRequests > 1 ? 's' : ''}`
+                  : 'Complaints, order problems & feedback'}
+            </small>
+          </div>
+          {needsReply > 0 && <span className="badge badge-gold" style={{ marginRight: '6px' }}>{needsReply}</span>}
           <span className="qc-pmenu-arrow">→</span>
         </button>
 

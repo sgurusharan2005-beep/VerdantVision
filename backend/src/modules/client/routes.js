@@ -16,7 +16,7 @@ import { parse, v, z } from '../../lib/validate.js';
 import { notFound, rule, AppError } from '../../lib/errors.js';
 import { newId } from '../../lib/util.js';
 import { getRules } from '../../domain/common.js';
-import { meDTO, publicUserDTO, productDTO, dealDTO, txnDTO, notifDTO } from '../../domain/dto.js';
+import { meDTO, publicUserDTO, productDTO, dealDTO, txnDTO, notifDTO, ticketDTO } from '../../domain/dto.js';
 import { requireUser, optionalUser, authLimiter } from '../../middleware/index.js';
 import { issueSession, publicSession } from '../auth/tokens.js';
 import { settleAutoVerify } from '../products/service.js';
@@ -41,13 +41,14 @@ r.get('/bootstrap', optionalUser, async (req, res) => {
     db('posts').where({ hidden: false }).orderBy('createdAt', 'desc').limit(50)
   ]);
   const dealIds = deals.map(d => d.id);
-  const [messages, txns, notifications, crops, cart, likes] = await Promise.all([
+  const [messages, txns, notifications, crops, cart, likes, tickets] = await Promise.all([
     dealIds.length ? db('deal_messages as m').leftJoin('users as u', 'u.id', 'm.fromId').whereIn('m.dealId', dealIds).orderBy('m.createdAt').select('m.*', 'u.name as senderName') : [],
     me ? db('txns').where({ userId: me.id }).orderBy('createdAt', 'desc').limit(200) : [],
     me ? db('notifications').where({ userId: me.id }).orderBy('createdAt', 'desc').limit(100) : [],
     me ? db('crops').where({ userId: me.id }).orderBy('createdAt') : [],
     me ? db('carts').where({ userId: me.id }).first('items') : null,
-    me && posts.length ? db('post_likes').where({ userId: me.id }).whereIn('postId', posts.map(p => p.id)).select('postId') : []
+    me && posts.length ? db('post_likes').where({ userId: me.id }).whereIn('postId', posts.map(p => p.id)).select('postId') : [],
+    me ? db('tickets').where({ userId: me.id }).orderBy('updatedAt', 'desc').limit(50) : []
   ]);
   // People the screens need to show: sellers of listed produce + my deal counterparties. Public fields only.
   const ids = new Set([...products.map(p => p.sellerId), ...deals.flatMap(d => [d.buyerId, d.sellerId])]);
@@ -64,6 +65,7 @@ r.get('/bootstrap', optionalUser, async (req, res) => {
     deals: deals.map(d => dealDTO(d, msgsBy[d.id] || [])),
     txns: txns.map(txnDTO),
     notifications: notifications.map(notifDTO),
+    tickets: tickets.map(t => ticketDTO(t)),   // my help & support conversations (live via the 'tickets' topic)
     posts: posts.map(p => postDTO(p, liked)),
     crops: crops.map(cropDTO),
     carts: me ? { [me.id]: cart?.items || [] } : {},

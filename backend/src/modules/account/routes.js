@@ -1,7 +1,7 @@
 /* Signed-in customer: profile, roles, notifications, support tickets.
      GET  /v1/me                      PATCH /v1/me                POST /v1/me/roles
      GET  /v1/notifications           POST  /v1/notifications/read
-     GET  /v1/tickets                 POST  /v1/tickets
+     GET  /v1/tickets                 POST  /v1/tickets           POST /v1/tickets/:id/messages
 */
 import { Router } from 'express';
 import db from '../../db/index.js';
@@ -100,6 +100,27 @@ r.post('/tickets', async (req, res) => {
     return row;
   });
   res.status(201).json({ data: ticketDTO(t) });
+});
+
+/* The customer's side of the conversation. A reply puts the ticket back in the support queue;
+   replying to a resolved ticket (within REOPEN_DAYS) re-opens it instead of forcing a new one. */
+const REOPEN_DAYS = 30;
+r.post('/tickets/:id/messages', async (req, res) => {
+  const { text } = parse(z.object({ text: z.string().trim().min(2, 'Write a message').max(2000) }), req.body);
+  const t = await db.transaction(async trx => {
+    const t = await trx('tickets').where({ id: req.params.id, userId: req.user.id }).forUpdate().first();
+    if (!t) throw notFound('Ticket');
+    const reopen = ['resolved', 'closed'].includes(t.status);
+    if (reopen && t.resolvedAt && Date.now() - t.resolvedAt > REOPEN_DAYS * 86400e3) {
+      throw rule(`This ticket was closed more than ${REOPEN_DAYS} days ago. Please raise a new one.`, 'TICKET_TOO_OLD');
+    }
+    const notes = [{ id: newId('msg'), kind: 'customer', by: req.user.name, at: Date.now(), text }, ...(t.notes || [])];
+    const status = reopen ? 'open' : t.status === 'waiting' ? 'in_progress' : t.status;
+    const [row] = await trx('tickets').where({ id: t.id })
+      .update({ notes: JSON.stringify(notes), status, ...(reopen ? { reopenedAt: trx.fn.now() } : {}), updatedAt: trx.fn.now() }).returning('*');
+    return row;
+  });
+  res.json({ data: ticketDTO(t) });
 });
 
 export default r;

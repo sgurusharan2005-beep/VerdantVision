@@ -127,6 +127,11 @@ export const api = {
   // Wallet
   topUpWallet: (wallet, amount) => request('/v1/wallet/topup', { method: 'POST', body: { wallet, amount } }),
 
+  // Help & support (complaints, feedback, questions)
+  getTickets: () => request('/v1/tickets'),
+  createTicket: (payload) => request('/v1/tickets', { method: 'POST', body: payload }),
+  replyTicket: (id, text) => request(`/v1/tickets/${id}/messages`, { method: 'POST', body: { text } }),
+
   // Real-time (Server-Sent Events) + Web Push
   eventsUrl: (ticket) => `${BASE}/v1/events${ticket ? `?ticket=${encodeURIComponent(ticket)}` : ''}`,
   streamTicket: () => request('/v1/events/ticket', { method: 'POST', body: {} }),

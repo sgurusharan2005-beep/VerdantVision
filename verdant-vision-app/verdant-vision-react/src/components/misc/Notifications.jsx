@@ -56,9 +56,22 @@ function PushOptIn() {
 export default function Notifications() {
   const { db, setDB, refreshDB } = useDB();
   const me = useMe();
-  const { closeSheet } = useUI();
+  const { closeSheet, openSheet } = useUI();
 
   const notifications = db.notifications || [];
+
+  /* Where a notification leads: its order, or the support inbox. */
+  const targetOf = (n) => {
+    const dealId = n.link?.deal;
+    const deal = dealId && (db.deals || []).find((d) => d.id === dealId);
+    if (deal) return { sheet: 'DEAL_DETAIL', props: { deal } };
+    if (/^Support ·|report/i.test(n.title || '')) return { sheet: 'SUPPORT', props: {} };
+    return null;
+  };
+  const openTarget = (n) => {
+    const t = targetOf(n);
+    if (t) openSheet(t.sheet, t.props);
+  };
 
   const handleMarkAllRead = async () => {
     const updated = notifications.map((n) => ({ ...n, read: true }));
@@ -104,7 +117,14 @@ export default function Notifications() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {notifications.map((n) => (
-              <div key={n.id} className={`notif ${!n.read ? 'unread' : ''}`}>
+              <div
+                key={n.id}
+                className={`notif ${!n.read ? 'unread' : ''}`}
+                role={targetOf(n) ? 'button' : undefined}
+                tabIndex={targetOf(n) ? 0 : undefined}
+                style={targetOf(n) ? { cursor: 'pointer' } : undefined}
+                onClick={() => openTarget(n)}
+              >
                 <div className="n-ic">
                   {n.icon ? <span style={{ fontSize: '18px' }}>{n.icon}</span> : <SproutIcon size={20} color="#26A541" />}
                 </div>

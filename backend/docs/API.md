@@ -57,6 +57,7 @@ Base URL: `http://localhost:4000` (dev). Send and receive JSON.
 | GET | `/v1/notifications` | `?unread=true`. `meta.unread` holds the unread count |
 | POST | `/v1/notifications/read` | `{ids}` marks those; `{all:true}` or an empty body marks all |
 | GET / POST | `/v1/tickets` | My support tickets / open one `{type, reason, details, dealId?, productId?}` |
+| POST | `/v1/tickets/:id/messages` | Reply to support `{text}`. Moves a waiting ticket to in-progress. Replying to a resolved ticket within 30 days re-opens it. Tickets are also in `/v1/bootstrap` as `tickets`; customers see staff replies and their own messages, never internal notes. |
 | GET / PUT | `/v1/cart` | `{items:[{productId, qty}]}` |
 | GET / POST / DELETE | `/v1/crops`, `/v1/crops/:id` | Grow Hub tracker |
 | POST | `/v1/community/posts`, `/v1/community/posts/:id/like` | Post (1 per minute), like/unlike toggle |

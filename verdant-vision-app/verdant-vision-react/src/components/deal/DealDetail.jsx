@@ -32,6 +32,9 @@ export default function DealDetail({ deal }) {
   const product = db.products.find((p) => p.id === currentDeal.productId);
 
   const [chatMsg, setChatMsg] = useState('');
+  // The server accepts messages only while an order is open.
+  const chatOpen = ['pending', 'accepted'].includes(currentDeal.status);
+  const existingTicket = (db.tickets || []).find((t) => t.dealId === currentDeal.id && !['resolved', 'closed'].includes(t.status));
   const [stars, setStars] = useState(5);
   const [review, setReview] = useState('');
 
@@ -314,6 +317,11 @@ export default function DealDetail({ deal }) {
             )}
           </div>
 
+          {!chatOpen ? (
+            <div style={{ fontSize: '12px', color: '#4B6354', marginTop: '6px' }}>
+              Chat is closed for this order. Need help? Use “Report a problem” below.
+            </div>
+          ) : (
           <form onSubmit={handleSendMessage} className="qc-2d-chat-form">
             <input
               type="text"
@@ -326,6 +334,7 @@ export default function DealDetail({ deal }) {
               Send →
             </button>
           </form>
+          )}
         </div>
 
         {/* Buyer Feedback Block */}
@@ -379,6 +388,21 @@ export default function DealDetail({ deal }) {
               </div>
             ) : (
               <div style={{ fontSize: '12px', color: '#4B6354' }}>Awaiting buyer feedback</div>
+            )}
+          </div>
+        )}
+
+        {/* Complaints about this order go to support with the order attached */}
+        {(isBuyer || isSeller) && currentDeal.status !== 'pending' && (
+          <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+            {existingTicket ? (
+              <button type="button" className="link-btn" onClick={() => openSheet('SUPPORT', { ticketId: existingTicket.id })}>
+                View your support request about this order →
+              </button>
+            ) : (
+              <button type="button" className="link-btn" onClick={() => openSheet('SUPPORT', { dealId: currentDeal.id })}>
+                ⚠️ Report a problem with this order
+              </button>
             )}
           </div>
         )}

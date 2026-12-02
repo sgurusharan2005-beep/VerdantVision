@@ -54,8 +54,8 @@ export const notifDTO = n => ({ id: n.id, userId: n.userId, role: n.role, icon: 
 export const ticketDTO = (r, { admin = false } = {}) => ({
   id: r.id, type: r.type, userId: r.userId, role: r.role, reason: r.reason, details: r.details, dealId: r.dealId, productId: r.productId,
   status: r.status, resolution: r.resolution, refund: r.refund, resolvedAt: r.resolvedAt, at: r.createdAt,
-  // Customers see staff replies only; internal notes stay internal.
-  notes: (r.notes || []).filter(n => admin || n.kind === 'reply'),
+  // Customers see the conversation (staff replies + their own messages); internal notes stay internal.
+  notes: (r.notes || []).filter(n => admin || n.kind === 'reply' || n.kind === 'customer'),
   ...(admin ? { assignee: r.assignee, resolvedBy: r.resolvedBy, firstResponseAt: r.firstResponseAt, reopenedAt: r.reopenedAt } : {})
 });
 

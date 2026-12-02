@@ -2,7 +2,7 @@ import React from 'react';
 import { useUI } from '../../context/UIContext';
 
 export default function HelpFAQ() {
-  const { closeSheet } = useUI();
+  const { closeSheet, openSheet } = useUI();
 
   return (
     <div className="sheet wide">
@@ -51,8 +51,11 @@ export default function HelpFAQ() {
           </details>
         </div>
 
-        <div style={{ marginTop: '20px' }}>
-          <button type="button" className="btn btn-primary btn-block" onClick={closeSheet}>
+        <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button type="button" className="btn btn-primary btn-block" onClick={() => openSheet('SUPPORT')}>
+            Still need help? Contact support
+          </button>
+          <button type="button" className="btn btn-outline btn-block" onClick={closeSheet}>
             Close FAQs
           </button>
         </div>
