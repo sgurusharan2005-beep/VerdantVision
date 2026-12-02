@@ -14,7 +14,7 @@ import {
 } from '../common/Icons';
 
 export default function ProductCard({ product, userLocation, isFav, onToggleFav }) {
-  const { db, setDB } = useDB();
+  const { db, syncCart } = useDB();
   const me = useMe();
   const cart = useCart();
   const { openSheet, showToast } = useUI();
@@ -51,13 +51,7 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
     }
     const currentCart = db?.carts?.[cartKey] || [];
     const newCart = [...currentCart, { productId: product.id, qty: 1 }];
-    setDB({
-      ...db,
-      carts: {
-        ...(db.carts || {}),
-        [cartKey]: newCart,
-      },
-    });
+    syncCart(newCart);
     showToast(`Added ${product.name} to cart`, 'success');
   };
 
@@ -76,13 +70,7 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
         item.productId === product.id ? { ...item, qty: Math.min(product.qty, newQty) } : item
       );
     }
-    setDB({
-      ...db,
-      carts: {
-        ...(db.carts || {}),
-        [cartKey]: updated,
-      },
-    });
+    syncCart(updated);
   };
 
   return (

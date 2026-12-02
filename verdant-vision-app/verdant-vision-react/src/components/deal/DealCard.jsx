@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useDB, useRole } from '../../context/DBContext';
+import { useDB, useRole, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, ago, fmtLeft } from '../../data/store';
-import { CFG } from '../../data/constants';
 import { ProduceGraphic, ClockIcon, StarIcon } from '../common/Icons';
 
 export default function DealCard({ deal }) {
   const { db } = useDB();
   const role = useRole();
+  const rules = useSettings();
   const { openSheet } = useUI();
 
   const isBuyer = role === 'buyer';
@@ -15,20 +15,21 @@ export default function DealCard({ deal }) {
     ? db.users.find((u) => u.id === deal.sellerId)
     : db.users.find((u) => u.id === deal.buyerId);
 
-  // 4 hour cancellation countdown
+  // Cancellation countdown
   const [timeLeft, setTimeLeft] = useState(
-    Math.max(0, CFG.CANCEL_WINDOW - (Date.now() - deal.createdAt))
+    Math.max(0, rules.CANCEL_WINDOW - (Date.now() - deal.createdAt))
   );
 
   useEffect(() => {
+    setTimeLeft(Math.max(0, rules.CANCEL_WINDOW - (Date.now() - deal.createdAt)));
     if (deal.status !== 'pending' && deal.status !== 'accepted') return;
     const interval = setInterval(() => {
-      const left = Math.max(0, CFG.CANCEL_WINDOW - (Date.now() - deal.createdAt));
+      const left = Math.max(0, rules.CANCEL_WINDOW - (Date.now() - deal.createdAt));
       setTimeLeft(left);
       if (left <= 0) clearInterval(interval);
     }, 1000);
     return () => clearInterval(interval);
-  }, [deal]);
+  }, [deal, rules.CANCEL_WINDOW]);
 
   const canCancel = timeLeft > 0 && (deal.status === 'pending' || deal.status === 'accepted');
 

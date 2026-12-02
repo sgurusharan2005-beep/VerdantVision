@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useDB } from '../data/store';
 import { useAuth } from '../context/AuthContext';
 import { SUSPEND_REASONS } from '../data/constants';
@@ -8,7 +8,8 @@ import { inr, fmtDate, fmtDateTime, ago, shortId, sum } from '../lib/format';
 import { PageHead, Card, Kpi, Tabs, DataTable, Button, Chip, Banner, KV, Avatar, Sample, UserStatus, DealStatus, ProductStatus, TicketStatus, ProductThumb, DateCell, Empty, ConfirmDialog, useAction } from '../components/ui';
 import AdjustmentModal from '../components/AdjustmentModal';
 import { useToast } from '../context/ToastContext';
-import { segmentAll, segMeta, healthScore, HEALTH_BAND } from '../data/insights';
+import { segmentAll, segMeta, healthScore, HEALTH_BAND, distKm } from '../data/insights';
+import MapView, { esc } from '../components/map/MapView';
 import { HealthRing, Factors } from '../components/viz';
 import MessageComposer from '../components/MessageComposer';
 import { Timeline } from '../components/ui';
@@ -125,6 +126,7 @@ export default function UserDetail() {
           </Card>
           <Card title="Recent activity"><Timeline events={recent} /></Card>
         </div>
+        {u.lat != null && <TradeMap db={db} u={u} deals={data.deals} />}
         <div className="grid-2 mt">
           <Card title="Profile"><KV rows={[['User ID', <code key="c">{u.id}</code>], ['Mobile', `+91 ${u.mobile}`], ['Email', u.email], ['Area', u.area], ['Coordinates', u.lat != null ? `${(+u.lat).toFixed(4)}, ${(+u.lng).toFixed(4)}` : '—'], ['Joined', fmtDateTime(u.createdAt)], ['Account type', u.demo ? 'Sample (seeded)' : 'Registered']]} /></Card>
           {u.roles.seller ? <Card title="Declared supply capacity">{u.supply?.length ? <ul className="plain">{u.supply.map(x => <li key={x.name}>{x.name}: <b>{x.qty} {x.unit}</b> / week</li>)}</ul> : <p className="hint">Not provided at registration.</p>}</Card>
@@ -188,5 +190,43 @@ export default function UserDetail() {
         body="Listings paused by the suspension go live again and the user is notified."
         onConfirm={async () => { await reinstateUser(admin, u.id); toast('User reinstated'); }} />
     </>
+  );
+}
+
+/* Where this person trades: their location plus every counterparty from completed or active deals. */
+function TradeMap({ db, u, deals }) {
+  const nav = useNavigate();
+  const { markers, lines, avg, far } = useMemo(() => {
+    const by = new Map();
+    deals.filter(d => !['cancelled', 'rejected'].includes(d.status)).forEach(d => {
+      const pid = d.buyerId === u.id ? d.sellerId : d.buyerId;
+      const p = db.users.find(x => x.id === pid);
+      if (!p || p.lat == null) return;
+      const e = by.get(pid) || { p, n: 0, asSeller: d.sellerId === pid };
+      e.n++; by.set(pid, e);
+    });
+    const list = [...by.values()];
+    const km = list.map(e => distKm(u, e.p));
+    const markers = [
+      { id: u.id, lat: +u.lat, lng: +u.lng, radius: 10, kind: 'pin', color: 'var(--ink)', fillOpacity: 1, label: u.name,
+        tip: `<b>${esc(u.name)}</b><span>${esc(u.area || '')}</span>` },
+      ...list.map((e, i) => ({ id: e.p.id, lat: +e.p.lat, lng: +e.p.lng, radius: 5 + Math.min(9, e.n * 1.5), color: e.asSeller ? '#1baf7a' : '#eb6834', label: e.p.name,
+        ariaLabel: `${e.p.name}, ${e.n} deals, ${km[i].toFixed(1)} km away. Open profile`,
+        tip: `<b>${esc(e.p.name)}</b><span>${e.asSeller ? 'Grower' : 'Buyer'} · ${esc(e.p.area || '')}</span><span>${e.n} deal${e.n === 1 ? '' : 's'} · ${km[i].toFixed(1)} km away</span>` }))
+    ];
+    const lines = list.map(e => ({ id: e.p.id, from: [+u.lat, +u.lng], to: [+e.p.lat, +e.p.lng] }));
+    return { markers, lines, avg: km.length ? km.reduce((a, b) => a + b, 0) / km.length : null, far: km.length ? Math.max(...km) : null };
+  }, [db, u, deals]);
+  const n = markers.length - 1;
+  return (
+    <Card className="mt" title="Where they trade" action={<span className="hint">{n ? `${n} trading partner${n === 1 ? '' : 's'} · avg ${avg.toFixed(1)} km · furthest ${far.toFixed(1)} km` : 'No trading partners yet'}</span>}>
+      <MapView markers={markers} lines={lines} height={300} labels="never" selected={u.id} onSelect={id => id !== u.id && nav(`/users/${id}`)} ariaLabel={`Map of ${u.name} and trading partners`} />
+      <div className="loc-map-legend">
+        <span><i style={{ background: 'var(--ink)' }} />{u.name}</span>
+        <span><i style={{ background: '#1baf7a' }} />Growers they buy from</span>
+        <span><i style={{ background: '#eb6834' }} />Buyers they sell to</span>
+        <span>Bubble size = number of deals · click a partner to open their profile</span>
+      </div>
+    </Card>
   );
 }

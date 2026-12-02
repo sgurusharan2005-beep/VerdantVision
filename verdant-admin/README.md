@@ -8,7 +8,7 @@ verdant-vision-app/          (parent folder)
 ├── verdant-vision-app/      ← customer app (buyer + seller), deployed on its own
 └── verdant-admin/           ← this project (admin only)
     ├── src/
-    │   ├── data/       store.js (data adapter) · seed.js (sample data) · selectors.js · insights.js (segments, health, cohorts, areas) · constants.js
+    │   ├── data/       store.js · seed.js · selectors.js · insights.js (segments, health, cohorts, areas) · risk.js · automations.js · market.js · constants.js
     │   ├── services/   one file per domain: every write is permission-checked, validated, audited, async
     │   ├── context/    AuthContext (session, idle timeout, RBAC) · ToastContext
     │   ├── components/ ui.jsx (design kit, DataTable, modals) · charts.jsx · Layout · CommandPalette
@@ -29,10 +29,12 @@ npm run preview  # serve the production build locally
 
 ## Data
 
-The customer app and this admin run on different addresses, so browsers keep their storage apart. Until a shared
-backend exists, the admin creates its own sample marketplace on first run (`src/data/seed.js`, same data shape as the
-customer app). To work on a copy of real data, use **Settings → Data → Restore from backup**.
-Connecting both apps to one database/API is the step that makes admin actions reach customers live (see below).
+All data comes from the Verdant Vision API ([`../backend`](../backend/)); start it first (`npm run dev` there → :4000). Vite proxies `/v1` to it in development; for a deployed build set `VITE_API_URL`.
+
+- **Reads:** `GET /v1/admin/snapshot` gives the whole marketplace in this portal's data shape. It is cached in `src/data/store.js` and refreshed after every action, every 15 s, and on tab focus. The client-side analytics (segments, risk, forecasts) work on it unchanged.
+- **Writes:** each service in `src/services` calls one endpoint. The server checks permissions (including custom roles and overrides), business rules and maker–checker, writes in a single transaction and audits.
+- **Sign-in:** `POST /v1/admin/auth/login` (bcrypt, server-side lockout). Tokens are kept in sessionStorage and rotated automatically.
+- **Backups:** download from Settings → Data. Restoring is a server command (`npm run db:import`), because it replaces the live database.
 
 ### Demo sign-ins (one per role — change them in Settings → Team before sharing the link)
 
@@ -48,10 +50,13 @@ Connecting both apps to one database/API is the step that makes admin actions re
 | Area | Features |
 |---|---|
 | **Customer insights** *(new)* | Buyer segments (Champions, Loyal, Promising, New, At risk, Dormant, Never purchased) and grower segments (Top, Active, Needs attention, Idle, Onboarding), each with a recommended play, member table, CSV and one-click messaging. Grower onboarding funnel, weekly cohort retention heatmap, outbox of sent messages |
-| **Areas & demand** *(new)* | Chennai map (opportunity / demand / supply), per-area requests, live listings, fill rate, average pickup distance, what buyers want vs. what growers offer, and a recommendation (recruit growers, under-supplied, grow demand, balanced) |
+| **Areas & demand** *(new)* | Leaflet map of Chennai (opportunity / demand / supply), per-area requests, live listings, fill rate, average pickup distance, what buyers want vs. what growers offer, and a recommendation (recruit growers, under-supplied, grow demand, balanced) |
 | **Ratings & reviews** *(new)* | Average rating trend, distribution, auto-flags (1–2★, abuse, phone numbers/links), hide with reason (buyer notified, star rating kept), restore, mark checked, growers to coach |
 | **Customer 360** *(new, on every user)* | Explainable 0–100 health score (each factor shown), segment, lifetime value, favourite category and growers, merged activity timeline, direct message, message history |
 | **Messaging** *(new)* | Personalised in-app messages (`{name}`, `{area}`) to a segment, an area or one person, 10 templates, live phone preview per recipient, confirmation above 25 recipients, outbox + audit |
+| **Risk center** *(new)* | 8 explainable fraud/abuse signals (cancel abuse, new-account burst, large wallet on new account, shared phone number, review rings, decline abuse, off-platform payment attempts, review bombing) → 0–100 risk score per user. Evidence with links, case workflow (clear with reason / watch / contact / suspend). A cleared case reopens only if a new signal fires |
+| **Automations** *(new)* | "When <customer condition> → send <message>" rules (8 triggers, 5 ready-made rules, start switched off). Dry run, run now, per-person cooldown, per-run cap, quiet hours 9 pm–7 am, scheduler safe across tabs, run history, audit |
+| **Market intelligence** *(new)* | 14-day demand forecast with 80% band (level × trend × weekday pattern), busiest day ahead, category outlook with days-of-stock cover, price benchmarks per product (range strip, median, avg sold), price-outlier listings to check |
 | **Dashboard** | KPIs, "action needed" queue (verifications past SLA, tickets, adjustments, disputes, stale deals, low-wallet sellers, ledger issues), daily GMV & revenue charts, pipeline, top growers, latest deals |
 | **Verifications** | Oldest-first queue with SLA colouring, photo lightbox with zoom, seller context & previous decisions, **mandatory 4-point checklist**, three outcomes: approve / request changes / reject (reason sent to grower), decision history, auto/manual mode |
 | **Users** | Filters (buyers, sellers, unverified, low wallet, suspended…), search, sort, paging, CSV. Profile page with wallet, deals, listings, tickets, **internal notes**, per-user admin activity; suspend with reason (pauses listings, restored on reinstate) |
@@ -75,13 +80,13 @@ Connecting both apps to one database/API is the step that makes admin actions re
   writes a transaction, a user notification and an audit entry. Approval must come from a second admin (configurable).
 * **Admin-only data is additive.** New fields (`adjustments`, `adminConfig`, `adminNotes`, `dispute`, `reviews`,
   ticket `notes/assignee`) are ignored by the customer app, so nothing there breaks.
+* **Swappable maps.** Maps use [Leaflet](https://leafletjs.com) through one component, `components/map/MapView.jsx`,
+  which takes plain lat/lng markers. Pages never touch Leaflet or a tile server. To change the map:
+  * **Tile provider:** set `VITE_MAP_PROVIDER` (`osm` | `carto` | `mapbox`) and `VITE_MAP_KEY` in `.env`, or add an entry in
+    `src/lib/map/config.js`. Default is OpenStreetMap (no key); use a commercial provider for heavy production traffic.
+  * **Map engine** (Google Maps, MapLibre…): rewrite `MapView.jsx` against the same props.
 
-## Moving to a real backend
+## Still to move server-side
 
-Only `src/data/store.js` (and `services/authService.js`) know about localStorage. Replace `commit()`/`useDB()` with API
-calls (e.g. TanStack Query + REST/Supabase); the services are already async and permission-checked, and the pages already
-handle pending/error states. Before handling real money:
-
-1. Server-side auth with an admin role claim (the browser hash check here is demo-grade).
-2. Enforce RBAC and maker–checker on the server; keep the audit log append-only in the database.
-3. Run reconciliation as a scheduled job against the payment gateway's settlement reports.
+1. Automations: triggers are evaluated in the portal. The server claims each scheduled run once and applies cooldowns, but runs happen only while an admin has the portal open. A server cron job would make them independent of the portal.
+2. Risk signals and analytics are computed from the snapshot. For very large datasets, move them to SQL views and paginated endpoints.

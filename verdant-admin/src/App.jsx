@@ -1,8 +1,8 @@
-import { lazy, Suspense, Component } from 'react';
+import { lazy, Suspense, Component, useState, useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
-import { useDB, resetToSample } from './data/store';
+import { useDB, syncFromServer, getLastError } from './data/store';
 import Layout from './components/Layout';
 import Login, { ForcePasswordChange } from './pages/Login';
 import { Empty, Button, Logo } from './components/ui';
@@ -24,6 +24,9 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Customers = lazy(() => import('./pages/Customers'));
 const Areas = lazy(() => import('./pages/Areas'));
 const Reviews = lazy(() => import('./pages/Reviews'));
+const Risk = lazy(() => import('./pages/Risk'));
+const Automations = lazy(() => import('./pages/Automations'));
+const Market = lazy(() => import('./pages/Market'));
 
 function Guard({ perm, children }) {
   const { can } = useAuth();
@@ -41,15 +44,22 @@ class ErrorBoundary extends Component {
   }
 }
 
-/** Only shown if browser storage is blocked or holds data in an unknown format. */
-function NoData() {
+/** Signed in, waiting for (or unable to reach) the API. */
+function Connecting() {
+  const { signOut } = useAuth();
+  const [, setTick] = useState(0);
+  const err = getLastError();
+  const retry = () => syncFromServer().catch(() => {}).finally(() => setTick(t => t + 1));
+  useEffect(() => { if (!err) return; const t = setInterval(retry, 10000); return () => clearInterval(t); }, [err]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="center-screen">
-      <div className="card pad narrow">
+      <div className="card pad narrow" aria-busy={!err}>
         <Logo size={44} />
-        <h1 className="mt">Admin data unavailable</h1>
-        <p className="muted mt-s">This browser is blocking storage (private mode?) or the saved data is damaged. Allow site storage, or start again from the sample data.</p>
-        <div className="row mt"><Button variant="primary" onClick={() => { try { resetToSample(); } catch (e) { alert(e.message); } }}>Start with sample data</Button><Button onClick={() => location.reload()}>Reload</Button></div>
+        {err ? <>
+          <h1 className="mt">Can't reach the server</h1>
+          <p className="muted mt-s">{err.message} Retrying every 10 seconds.</p>
+          <div className="row mt"><Button variant="primary" onClick={retry}>Retry now</Button><Button onClick={() => signOut()}>Sign out</Button></div>
+        </> : <><h1 className="mt">Loading marketplace data…</h1><div className="skeleton-page mt"><div /><div /></div></>}
       </div>
     </div>
   );
@@ -57,9 +67,9 @@ function NoData() {
 
 function Gate() {
   const db = useDB();
-  const { admin } = useAuth();
-  if (!db) return <NoData />;
-  if (!admin) return <Login />;
+  const { admin, session } = useAuth();
+  if (!session) return <Login />;
+  if (!db || !admin) return <Connecting />;
   if (admin.mustChangePassword) return <ForcePasswordChange />;
   return (
     <Routes>
@@ -69,7 +79,7 @@ function Gate() {
           ['dashboard', 'dashboard.view', Dashboard], ['verifications', 'verify.manage', Verifications],
           ['users', 'users.view', Users], ['users/:id', 'users.view', UserDetail], ['products', 'products.view', Products],
           ['deals', 'deals.view', Deals], ['deals/:id', 'deals.view', DealDetail], ['finance', 'finance.view', Finance],
-          ['support', 'support.manage', Support], ['customers', 'users.view', Customers], ['areas', 'analytics.view', Areas], ['reviews', 'products.view', Reviews], ['broadcasts', 'broadcasts.manage', Broadcasts],
+          ['support', 'support.manage', Support], ['customers', 'users.view', Customers], ['areas', 'analytics.view', Areas], ['reviews', 'products.view', Reviews], ['risk', 'risk.view', Risk], ['automations', 'automations.manage', Automations], ['market', 'analytics.view', Market], ['broadcasts', 'broadcasts.manage', Broadcasts],
           ['analytics', 'analytics.view', Analytics], ['audit', 'audit.view', Audit], ['settings', null, Settings]
         ].map(([path, perm, Page]) => (
           <Route key={path} path={path} element={<Guard perm={perm}><ErrorBoundary key={path}><Suspense fallback={<div className="skeleton-page" aria-busy="true"><div /><div /><div /></div>}><Page /></Suspense></ErrorBoundary></Guard>} />

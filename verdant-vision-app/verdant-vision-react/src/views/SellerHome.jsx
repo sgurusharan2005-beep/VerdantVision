@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { useDB, useMe } from '../context/DBContext';
+import { useDB, useMe, useSettings } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { inr, sellerStats, ago } from '../data/store';
-import { CFG } from '../data/constants';
+import { api } from '../api/client';
 import { getCategoryPhoto } from '../data/produceImages';
 import DealCard from '../components/deal/DealCard';
 import {
@@ -19,8 +19,9 @@ import {
 } from '../components/common/Icons';
 
 export default function SellerHome({ searchQuery = '' }) {
-  const { db, setDB } = useDB();
+  const { db, refreshDB } = useDB();
   const me = useMe();
+  const rules = useSettings();
   const { openSheet, showToast } = useUI();
 
   const [tab, setTab] = useState('requests'); // 'requests' | 'active' | 'listings'
@@ -65,41 +66,44 @@ export default function SellerHome({ searchQuery = '' }) {
   const pendingDeals = stats.pending;
   const activeDeals = stats.active;
   const liveCount = allListings.filter((p) => p.status === 'live').length;
-  const isLowWallet = me.sellerWallet < CFG.SELLER_MIN;
+  const isLowWallet = me.sellerWallet < rules.SELLER_MIN;
 
-  const handleToggleListingStatus = (productId, currentStatus) => {
-    const newStatus = currentStatus === 'live' ? 'paused' : 'live';
-    const updated = db.products.map((p) =>
-      p.id === productId ? { ...p, status: newStatus } : p
-    );
-    setDB({ ...db, products: updated });
-    showToast(`Listing ${newStatus === 'live' ? 'resumed' : 'paused'}`, 'info');
+  const handleToggleListingStatus = async (productId, currentStatus) => {
+    try {
+      const next = currentStatus === 'live' ? 'paused' : 'live';
+      if (next === 'paused') await api.pauseProduct(productId);
+      else await api.resumeProduct(productId);
+      await refreshDB();
+      showToast(`Listing ${next === 'live' ? 'resumed' : 'paused'}`, 'info');
+    } catch (e) {
+      showToast(e.message || 'Could not update listing', 'error');
+    }
   };
 
-  const handleRestock = (productId) => {
+  const handleRestock = async (productId) => {
     const qtyStr = prompt('Enter additional stock quantity to add:');
     if (!qtyStr) return;
     const addAmt = Number(qtyStr);
     if (isNaN(addAmt) || addAmt <= 0) return;
 
-    const updated = db.products.map((p) =>
-      p.id === productId
-        ? {
-            ...p,
-            qty: p.qty + addAmt,
-            status: p.status === 'soldout' ? 'live' : p.status,
-          }
-        : p
-    );
-    setDB({ ...db, products: updated });
-    showToast(`Added ${addAmt} to stock!`, 'success');
+    try {
+      await api.restockProduct(productId, addAmt);
+      await refreshDB();
+      showToast(`Added ${addAmt} to stock!`, 'success');
+    } catch (e) {
+      showToast(e.message || 'Could not restock listing', 'error');
+    }
   };
 
-  const handleDeleteListing = (productId) => {
+  const handleDeleteListing = async (productId) => {
     if (!window.confirm('Delete this listing?')) return;
-    const updated = db.products.filter((p) => p.id !== productId);
-    setDB({ ...db, products: updated });
-    showToast('Listing removed', 'info');
+    try {
+      await api.deleteProduct(productId);
+      await refreshDB();
+      showToast('Listing removed', 'info');
+    } catch (e) {
+      showToast(e.message || 'Could not delete listing', 'error');
+    }
   };
 
   return (
@@ -190,12 +194,12 @@ export default function SellerHome({ searchQuery = '' }) {
                 <AlertCircleIcon size={15} color="#DC2626" />
                 <span>Seller Wallet Low ({inr(me.sellerWallet)})</span>
               </strong>
-              <p>Maintain at least {inr(CFG.SELLER_MIN)} balance to accept buyer deals.</p>
+              <p>Maintain at least {inr(rules.SELLER_MIN)} balance to accept buyer deals.</p>
             </div>
             <button
               type="button"
               className="qc-cart-topup-btn"
-              onClick={() => openSheet('TOP_UP', { wallet: 'seller', minNeeded: CFG.SELLER_MIN })}
+              onClick={() => openSheet('TOP_UP', { wallet: 'seller', minNeeded: rules.SELLER_MIN })}
             >
               Top Up
             </button>

@@ -1,148 +1,146 @@
 import React, { useState, useEffect } from 'react';
-import { useDB, useMe } from '../../context/DBContext';
+import { useDB, useMe, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import {
   inr,
   fmtDate,
   fmtTime,
   fmtLeft,
-  acceptDeal,
-  rejectDeal,
-  cancelDeal,
-  markReceived,
-  rateDeal,
 } from '../../data/store';
-import { CFG } from '../../data/constants';
+import { api } from '../../api/client';
 import SketchDraw from '../common/SketchDraw';
 import { ProduceGraphic, ClockIcon, PhoneIcon, MessageCircleIcon, CheckCircleIcon, StarIcon } from '../common/Icons';
 
 export default function DealDetail({ deal }) {
-  const { db, setDB } = useDB();
+  const { db, refreshDB } = useDB();
   const me = useMe();
+  const rules = useSettings();
   const { closeSheet, openSheet, showToast } = useUI();
 
-  // Fresh deal reference from db
-  const currentDeal = db.deals.find((d) => d.id === deal.id) || deal;
+  const [liveDeal, setLiveDeal] = useState(null);
+
+  // Fresh deal reference from db, enriched with /v1/deals/:id (which includes accepted seller contact)
+  const storeDeal = db.deals.find((d) => d.id === deal.id) || deal;
+  const currentDeal = liveDeal && liveDeal.id === storeDeal.id ? { ...storeDeal, ...liveDeal } : storeDeal;
   const isBuyer = me?.id === currentDeal.buyerId;
   const isSeller = me?.id === currentDeal.sellerId;
 
-  const buyer = db.users.find((u) => u.id === currentDeal.buyerId);
-  const seller = db.users.find((u) => u.id === currentDeal.sellerId);
+  const dbBuyer = db.users.find((u) => u.id === currentDeal.buyerId);
+  const dbSeller = db.users.find((u) => u.id === currentDeal.sellerId);
+  const buyer = currentDeal.buyer ? { ...dbBuyer, ...currentDeal.buyer } : dbBuyer;
+  const seller = currentDeal.seller ? { ...dbSeller, ...currentDeal.seller } : dbSeller;
   const product = db.products.find((p) => p.id === currentDeal.productId);
 
   const [chatMsg, setChatMsg] = useState('');
   const [stars, setStars] = useState(5);
   const [review, setReview] = useState('');
 
-  // 4-hour countdown
+  useEffect(() => {
+    if (!me?.id || !storeDeal?.id) return;
+    let cancelled = false;
+    api.getDeal(storeDeal.id)
+      .then((d) => { if (!cancelled && d) setLiveDeal(d); })
+      .catch(() => { /* ignore when offline */ });
+    return () => { cancelled = true; };
+  }, [me?.id, storeDeal?.id, storeDeal?.status]);
+
+  // Cancellation countdown
   const [timeLeft, setTimeLeft] = useState(
-    Math.max(0, CFG.CANCEL_WINDOW - (Date.now() - currentDeal.createdAt))
+    Math.max(0, rules.CANCEL_WINDOW - (Date.now() - currentDeal.createdAt))
   );
 
   useEffect(() => {
+    setTimeLeft(Math.max(0, rules.CANCEL_WINDOW - (Date.now() - currentDeal.createdAt)));
     if (currentDeal.status !== 'pending' && currentDeal.status !== 'accepted') return;
     const interval = setInterval(() => {
-      const left = Math.max(0, CFG.CANCEL_WINDOW - (Date.now() - currentDeal.createdAt));
+      const left = Math.max(0, rules.CANCEL_WINDOW - (Date.now() - currentDeal.createdAt));
       setTimeLeft(left);
       if (left <= 0) clearInterval(interval);
     }, 1000);
     return () => clearInterval(interval);
-  }, [currentDeal]);
+  }, [currentDeal, rules.CANCEL_WINDOW]);
 
   const canCancel = timeLeft > 0 && (currentDeal.status === 'pending' || currentDeal.status === 'accepted');
 
   // Handle Seller Accept
-  const handleAccept = () => {
-    if (!seller || seller.sellerWallet < CFG.SELLER_MIN) {
-      showToast(`Seller wallet balance must be at least ${inr(CFG.SELLER_MIN)} to accept deals. Please top up.`, 'error');
-      openSheet('TOP_UP', { wallet: 'seller', minNeeded: CFG.SELLER_MIN });
+  const handleAccept = async () => {
+    if (!seller || seller.sellerWallet < rules.SELLER_MIN) {
+      showToast(`Seller wallet balance must be at least ${inr(rules.SELLER_MIN)} to accept deals. Please top up.`, 'error');
+      openSheet('TOP_UP', { wallet: 'seller', minNeeded: rules.SELLER_MIN });
       return;
     }
-    const [newDB, err] = acceptDeal(db, currentDeal.id);
-    if (err) {
-      showToast(err === 'wallet' ? `Minimum wallet balance of ${inr(CFG.SELLER_MIN)} required.` : err, 'error');
-      return;
+    try {
+      await api.acceptDeal(currentDeal.id);
+      await refreshDB();
+      showToast('Deal accepted! Buyer has been notified.', 'success');
+    } catch (e) {
+      showToast(e.message || 'Could not accept deal', 'error');
     }
-    setDB(newDB);
-    showToast('Deal accepted! Buyer has been notified.', 'success');
   };
 
   // Handle Seller Reject
-  const handleReject = () => {
-    if (!window.confirm('Are you sure you want to decline this deal? The buyer will receive a full ₹2 refund.')) return;
-    const [newDB, err] = rejectDeal(db, currentDeal.id);
-    if (err) {
-      showToast(err, 'error');
-      return;
+  const handleReject = async () => {
+    if (!window.confirm(`Are you sure you want to decline this deal? The buyer will receive a full ${inr(rules.REJECT_REFUND)} refund.`)) return;
+    try {
+      await api.rejectDeal(currentDeal.id);
+      await refreshDB();
+      showToast(`Deal declined. Full ${inr(rules.REJECT_REFUND)} refund issued to buyer.`, 'info');
+    } catch (e) {
+      showToast(e.message || 'Could not decline deal', 'error');
     }
-    setDB(newDB);
-    showToast('Deal declined. Full ₹2 refund issued to buyer.', 'info');
   };
 
   // Handle Cancel (Buyer or Seller)
-  const handleCancel = () => {
-    const actor = isBuyer ? 'buyer' : 'seller';
+  const handleCancel = async () => {
+    const retained = Math.max(0, (currentDeal.fee || rules.DEAL_FEE) - rules.CANCEL_REFUND);
     const msg = isBuyer
-      ? `Cancel this deal? You will receive a ${inr(CFG.CANCEL_REFUND)} refund (${inr(CFG.DEAL_FEE - CFG.CANCEL_REFUND)} retained).`
-      : 'Cancel this deal? The buyer will receive a full ₹2 refund.';
+      ? `Cancel this deal? You will receive a ${inr(rules.CANCEL_REFUND)} refund (${inr(retained)} retained).`
+      : `Cancel this deal? The buyer will receive a ${inr(rules.SELLER_CANCEL_REFUND)} refund.`;
     if (!window.confirm(msg)) return;
-
-    const [newDB, err] = cancelDeal(db, currentDeal.id, actor);
-    if (err) {
-      showToast(err, 'error');
-      return;
+    try {
+      await api.cancelDeal(currentDeal.id);
+      await refreshDB();
+      showToast(`Deal cancelled. Refund credited to ${isBuyer ? 'your' : "buyer's"} wallet.`, 'info');
+    } catch (e) {
+      showToast(e.message || 'Could not cancel deal', 'error');
     }
-    setDB(newDB);
-    showToast(`Deal cancelled. Refund credited to ${isBuyer ? 'your' : "buyer's"} wallet.`, 'info');
   };
 
   // Handle Mark Received (Buyer only)
-  const handleMarkReceived = () => {
-    if (!window.confirm(`Confirm receipt of ${currentDeal.name}? 15% platform commission (${inr(currentDeal.amount * CFG.COMMISSION)}) will be deducted from seller's wallet.`)) return;
-    const [newDB, err] = markReceived(db, currentDeal.id);
-    if (err) {
-      showToast(err, 'error');
-      return;
+  const handleMarkReceived = async () => {
+    const pct = Math.round(rules.COMMISSION * 100);
+    if (!window.confirm(`Confirm receipt of ${currentDeal.name}? ${pct}% platform commission (${inr(currentDeal.amount * rules.COMMISSION)}) will be deducted from seller's wallet.`)) return;
+    try {
+      await api.markReceived(currentDeal.id);
+      await refreshDB();
+      showToast('Deal marked as Received! Please share your feedback.', 'success');
+    } catch (e) {
+      showToast(e.message || 'Could not mark received', 'error');
     }
-    setDB(newDB);
-    showToast('Deal marked as Received! Please share your feedback.', 'success');
   };
 
   // Handle Submit Rating
-  const handleRate = () => {
-    const [newDB, err] = rateDeal(db, currentDeal.id, stars, review);
-    if (err) {
-      showToast(err, 'error');
-      return;
+  const handleRate = async () => {
+    try {
+      await api.rateDeal(currentDeal.id, stars, review);
+      await refreshDB();
+      showToast('Thank you for rating!', 'success');
+    } catch (e) {
+      showToast(e.message || 'Could not submit rating', 'error');
     }
-    setDB(newDB);
-    showToast('Thank you for rating!', 'success');
   };
 
   // Handle Send Chat
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!chatMsg.trim()) return;
-    const updatedDeals = db.deals.map((d) => {
-      if (d.id === currentDeal.id) {
-        const msgs = d.messages || [];
-        return {
-          ...d,
-          messages: [
-            ...msgs,
-            {
-              senderId: me?.id || 'anon',
-              senderName: me?.name || 'User',
-              text: chatMsg.trim(),
-              at: Date.now(),
-            },
-          ],
-        };
-      }
-      return d;
-    });
-    setDB({ ...db, deals: updatedDeals });
-    setChatMsg('');
+    try {
+      await api.sendDealMessage(currentDeal.id, chatMsg.trim());
+      setChatMsg('');
+      await refreshDB();
+    } catch (err) {
+      showToast(err.message || 'Could not send message', 'error');
+    }
   };
 
   const isClosed = currentDeal.status === 'cancelled' || currentDeal.status === 'rejected';
@@ -206,15 +204,15 @@ export default function DealDetail({ deal }) {
           </div>
         </div>
 
-        {/* 4-hour countdown notice */}
+        {/* Cancellation countdown notice */}
         {canCancel && (
           <div className="qc-2d-notice" style={{ marginBottom: '12px' }}>
             <ClockIcon size={15} color="#15803D" />
             <div>
-              <strong>4-Hour Protection:</strong> {fmtLeft(timeLeft)} remaining.{' '}
+              <strong>{rules.CANCEL_HOURS}-Hour Protection:</strong> {fmtLeft(timeLeft)} remaining.{' '}
               {isBuyer
-                ? `Cancel now for a ${inr(CFG.CANCEL_REFUND)} refund.`
-                : 'Buyer gets a full ₹2 refund if cancelled.'}
+                ? `Cancel now for a ${inr(rules.CANCEL_REFUND)} refund.`
+                : `Buyer gets a ${inr(rules.SELLER_CANCEL_REFUND)} refund if cancelled.`}
             </div>
           </div>
         )}
@@ -248,11 +246,11 @@ export default function DealDetail({ deal }) {
           </div>
           <div className="qc-2d-ledger-row">
             <span>Deal Fee (Paid by buyer)</span>
-            <strong>{inr(currentDeal.fee || CFG.DEAL_FEE)}</strong>
+            <strong>{inr(currentDeal.fee || rules.DEAL_FEE)}</strong>
           </div>
           {currentDeal.commission > 0 && (
             <div className="qc-2d-ledger-row">
-              <span>Platform Fee 15% (Grower wallet)</span>
+              <span>Platform Fee {Math.round(rules.COMMISSION * 100)}% (Grower wallet)</span>
               <strong style={{ color: '#64748B' }}>−{inr(currentDeal.commission)}</strong>
             </div>
           )}
@@ -274,7 +272,7 @@ export default function DealDetail({ deal }) {
             {isBuyer && seller && (
               <div className="qc-2d-contact-grid">
                 <div><span>Grower</span><strong>{seller.name}</strong></div>
-                <div><span>Phone</span><strong>+91 {seller.mobile}</strong></div>
+                {seller.mobile && <div><span>Phone</span><strong>+91 {seller.mobile}</strong></div>}
                 <div><span>Area</span><strong>{seller.area}, Chennai</strong></div>
                 {product?.slots?.length > 0 && (
                   <div><span>Slots</span><strong>{product.slots.join(', ')}</strong></div>
@@ -284,7 +282,7 @@ export default function DealDetail({ deal }) {
             {isSeller && buyer && (
               <div className="qc-2d-contact-grid">
                 <div><span>Buyer</span><strong>{buyer.name}</strong></div>
-                <div><span>Phone</span><strong>+91 {buyer.mobile}</strong></div>
+                {buyer.mobile && <div><span>Phone</span><strong>+91 {buyer.mobile}</strong></div>}
                 <div><span>Area</span><strong>{buyer.area}, Chennai</strong></div>
               </div>
             )}
@@ -303,10 +301,11 @@ export default function DealDetail({ deal }) {
               </div>
             ) : (
               currentDeal.messages.map((m, idx) => {
-                const isMe = m.senderId === me?.id;
+                const isMe = (m.senderId || m.from) === me?.id;
+                const senderLabel = m.senderName || (isBuyer ? seller?.name : buyer?.name) || 'Neighbour';
                 return (
                   <div key={idx} className={`qc-2d-msg ${isMe ? 'me' : ''}`}>
-                    <strong>{isMe ? 'You' : m.senderName}</strong>
+                    <strong>{isMe ? 'You' : senderLabel}</strong>
                     <span>{m.text}</span>
                     <small>{fmtTime(m.at)}</small>
                   </div>
@@ -403,12 +402,12 @@ export default function DealDetail({ deal }) {
             <div className="qc-2d-deal-sec-row">
               {showPrimaryAccept && (
                 <button type="button" className="qc-2d-btn-danger" onClick={handleReject}>
-                  Decline (Refund ₹2)
+                  Decline (Refund {inr(rules.REJECT_REFUND)})
                 </button>
               )}
               {canCancel && (
                 <button type="button" className="qc-2d-btn-outline" onClick={handleCancel}>
-                  Cancel Deal {isBuyer ? `(${inr(CFG.CANCEL_REFUND)})` : ''}
+                  Cancel Deal {isBuyer ? `(${inr(rules.CANCEL_REFUND)})` : ''}
                 </button>
               )}
             </div>

@@ -1,15 +1,15 @@
 # Verdant Vision
 
-Community marketplace for home-grown, pesticide-free produce in Chennai. Terrace and backyard growers sell to buyers nearby.
-
-The repository holds two separate projects:
+Verdant Vision is a community marketplace for home-grown, pesticide-free produce in Chennai: terrace and backyard growers sell to buyers nearby.
 
 | Folder | What it is | Run |
 |---|---|---|
-| [`verdant-vision-app/`](verdant-vision-app/) | **Customer app** (buyer + seller PWA, single `index.html`) | Open `index.html`, or `npx serve verdant-vision-app` |
-| [`verdant-admin/`](verdant-admin/) | **Admin portal** (React + Vite): operations, customer insights, areas & demand, reviews, finance | `cd verdant-admin && npm install && npm run dev` → http://localhost:5174 |
+| [`backend/`](backend/) | **API**: Node.js, Express and PostgreSQL. Cloud-neutral, so it runs on AWS or GCP by changing env vars only | `cd backend && npm install && npm run setup && npm run dev` → http://localhost:4000 |
+| [`verdant-vision-app/verdant-vision-react/`](verdant-vision-app/verdant-vision-react/) | **Customer app** for buyers and sellers (React + Vite). It talks to the API through `src/api/client.js` | `npm install && npm run dev` → http://localhost:5173. Requests to `/v1` are proxied to the API |
+| [`verdant-admin/`](verdant-admin/) | **Admin portal** (React + Vite): operations, insights, risk, automations, market | `npm install && npm run dev` → http://localhost:5174 |
 
-Each project is deployed on its own. Details are in each folder's README.
+Start the backend first. [backend/README.md](backend/README.md) covers setup. [backend/docs/DEPLOYMENT.md](backend/docs/DEPLOYMENT.md) covers AWS and GCP, and [backend/docs/API.md](backend/docs/API.md) lists every endpoint.
 
-> Both apps currently keep data in the browser (demo). The two apps share a data format, so connecting them to one backend
-> (e.g. Supabase) is the step that makes admin actions reach customers live.
+> **Status:** the customer app already uses the API. The admin portal still keeps its own browser data. The API already serves
+> everything it needs: the `/v1/admin/*` endpoints, plus `GET /v1/admin/snapshot` in the portal's data shape. The next step
+> is switching the portal's adapter, `verdant-admin/src/data/store.js`, over to the API.

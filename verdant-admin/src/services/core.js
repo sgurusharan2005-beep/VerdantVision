@@ -1,43 +1,35 @@
-/* Shared plumbing for all admin services. */
-import { commit } from '../data/store';
+/* Shared plumbing for admin services.
+   Every action: quick permission check (instant feedback) → the backend endpoint (the real
+   authority: RBAC, business rules, one transaction, audit) → refresh the snapshot. */
+import { syncFromServer } from '../data/store';
+import { api } from '../lib/api';
 import { can } from '../data/constants';
-import { uid, round2, inr } from '../lib/format';
+import { round2, inr } from '../lib/format';
 
 export class ActionError extends Error {}
 export const fail = msg => { throw new ActionError(msg); };
 
-/**
- * Run a permission-checked mutation. Returns a Promise so pages already handle
- * async/pending/error states — swapping in a REST API later changes nothing in the UI.
- */
-export function run(actor, perm, fn) {
-  return new Promise((resolve, reject) => {
-    try {
-      if (perm && !can(actor, perm)) fail("Your admin role doesn't allow this action.");
-      resolve(commit(db => fn(db)));
-    } catch (e) { reject(e instanceof Error ? e : new Error(String(e))); }
-  });
+/** Run `fn(api)` as `actor`, then refresh data (also after a failure, in case part of a bulk action applied). */
+export async function call(actor, perm, fn) {
+  if (perm && !can(actor, perm)) fail("Your admin role doesn't allow this action.");
+  try { return await fn(api); }
+  finally { await syncFromServer().catch(() => {}); }
 }
 
+/** Apply `one(id)` to each id in order. Returns how many succeeded; throws the first error if none did. */
+export async function each(ids, one) {
+  let ok = 0, firstErr = null;
+  for (const id of ids || []) {
+    try { await one(id); ok++; } catch (e) { firstErr ||= e; }
+  }
+  if (!ok) throw firstErr || new ActionError('Nothing selected.');
+  return ok;
+}
+
+export const enc = encodeURIComponent;
 export const getU = (db, id) => db.users.find(u => u.id === id);
 export const getP = (db, id) => db.products.find(p => p.id === id);
 export const getD = (db, id) => db.deals.find(d => d.id === id);
 export const getR = (db, id) => db.reports.find(r => r.id === id);
-
-/** Append-only audit trail. `ref` links the entry to a user/product/deal/ticket for per-record history. */
-export function audit(db, actor, action, detail = '', ref = null) {
-  db.audit.unshift({ id: uid('a'), at: Date.now(), by: actor?.email || 'system', role: actor?.role || null, action, detail, ref });
-  if (db.audit.length > 2000) db.audit.length = 2000;
-}
-
-/* Same shapes the marketplace writes, so its wallet & notification screens show admin actions. */
-export function addTxn(db, userId, wallet, amount, title, meta = {}) {
-  db.txns.unshift({ id: uid('t'), userId, wallet, amount: round2(amount), title, at: Date.now(), ...meta });
-}
-export function notify(db, userId, role, icon, title, body, link = null) {
-  const u = getU(db, userId);
-  if (!u || u.demo) return; // sample accounts never read notifications (matches marketplace)
-  db.notifications.unshift({ id: uid('n'), userId, role, icon, title, body, link, at: Date.now(), read: false });
-}
 export const userRole = u => (u.roles?.seller && !u.roles?.buyer ? 'seller' : 'buyer');
 export { inr, round2 };

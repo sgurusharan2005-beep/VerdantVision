@@ -13,6 +13,15 @@ export default defineConfig({
       output: { manualChunks: id => (id.includes('recharts') || id.includes('d3-') ? 'charts' : id.includes('node_modules') ? 'vendor' : undefined) }
     }
   },
-  server: { port: 5174, open: true },
+  server: {
+    port: 5174,
+    strictPort: true,
+    open: false,
+    proxy: {
+      '/v1': 'http://localhost:4000',
+      '/files': 'http://localhost:4000',
+      '/health': 'http://localhost:4000'
+    }
+  },
   preview: { port: 5174 }
 });

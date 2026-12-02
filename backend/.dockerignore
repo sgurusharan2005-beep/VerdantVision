@@ -1,0 +1,10 @@
+node_modules
+.env
+.env.*
+!.env.example
+storage
+storage-test
+test
+docs
+*.log
+.git

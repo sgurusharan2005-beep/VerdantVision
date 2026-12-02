@@ -12,7 +12,7 @@
    ===================================================================== */
 import { DEFAULT_SETTINGS } from './constants';
 
-export const SAMPLE_VERSION = 2;
+export const SAMPLE_VERSION = 3;
 const DAY = 864e5, HOUR = 3600e3, MIN = 60e3;
 const round2 = n => Math.round(n * 100) / 100;
 
@@ -49,12 +49,12 @@ const SELLERS = [
   ['s_arun', 'Arun Kumar', 'Anna Nagar', 520, 110, [['Brinjal', 55, 4], ['Green Chilli', 90, 2]]],
   ['s_fathima', 'Fathima Begum', 'Mylapore', 610, 100, [['Amaranthus (Keerai)', 25, 15], ['Mint', 20, 10]]],
   ['s_suresh', 'Suresh Iyer', 'Velachery', 14, 95, [['Cucumber', 45, 5], ['Guava', 80, 4]]],
-  ['s_priya', 'Priya Natarajan', 'Besant Nagar', 390, 90, [['Sunflower Microgreens', 80, 8], ['Lettuce', 40, 6]]],
+  ['s_priya', 'Priya Natarajan', 'Besant Nagar', 390, 90, [['Sunflower Microgreens', 80, 8], ['Lettuce', 40, 6], ['Coriander', 45, 5]]],
   ['s_karthik', 'Karthik Selvam', 'Porur', 260, 80, [['Banana', 70, 3], ['Papaya', 35, 0]]],
   ['s_meena', 'Meena Joseph', 'T. Nagar', 450, 75, [['Coriander', 18, 14], ['Lemon', 120, 2]]],
   ['s_vasanth', 'Vasanth Rao', 'Kotturpuram', 18, 70, [['Spinach', 22, 9], ['Radish Microgreens', 70, 5]]],
   ['s_revathi', 'Revathi Krishnan', 'Nungambakkam', 300, 34, [['Tulsi', 20, 10], ['Beans', 65, 4]]],
-  ['s_imran', 'Imran Sheikh', 'Saidapet', 210, 26, [['Tomato', 55, 5], ['Coriander', 15, 8]]],
+  ['s_imran', 'Imran Sheikh', 'Saidapet', 210, 26, [['Tomato', 55, 5], ['Coriander', 15, 8], ['Spinach', 11, 6]]],
   ['s_deepa', 'Deepa Subramanian', 'Perungudi', 160, 12, [['Spinach', 25, 6]]]
 ];
 const BUYER_NAMES = [
@@ -169,6 +169,36 @@ export function createSampleData() {
   const actives = buyers.filter(b => b.persona === 'champion' || b.persona === 'regular').map(b => b.u);
   [20, 55, 95, 150].forEach((m, i) => addDeal(actives[i % actives.length], t - m * MIN, i % 2 ? 'accepted' : 'pending'));
   addDeal(actives[4 % actives.length], t - 5 * HOUR, 'pending');
+
+  /* ---------- realistic abuse patterns for the Risk center ---------- */
+  const bAt = (id, name, area, mobile, ageDays, wallet) => {
+    const u = at(area, { id, name, mobile, email: mail(name), roles: { buyer: true, seller: false }, buyerWallet: wallet, sellerWallet: 0, verification: 'none',
+      supply: [], rating: 0, ratingCount: 0, demo: true, status: 'active', createdAt: t - ageDays * DAY });
+    users.push(u); return u;
+  };
+  const dealWith = (b, sellerId, created, status, extra = {}) => {
+    const p = live.find(x => x.sellerId === sellerId) || live[0];
+    const d = { id: uid('d'), buyerId: b.id, sellerId: p.sellerId, productId: p.id, name: p.name, emoji: p.emoji, unit: p.unit, qty: 1, unitPrice: p.price,
+      amount: p.price, fee: 2, status, createdAt: created, messages: [], refund: 0, commission: 0, rated: 0, ...extra };
+    if (status === 'received') { d.acceptedAt ||= created + 8 * MIN; d.receivedAt ||= created + 35 * MIN; d.commission = round2(d.amount * 0.15); }
+    if (status === 'cancelled') { d.cancelledBy = 'buyer'; d.refund = 1; d.closedAt = created + 25 * MIN; d.cancelReason = 'Change of plans'; }
+    if (status === 'rejected') { d.refund = 2; d.closedAt = created + 15 * MIN; }
+    deals.push(d); return d;
+  };
+  // 1) Brand-new account, unusually large wallet, burst of requests, mostly self-cancelled (stock-locking).
+  const rakesh = bAt('b_rakesh', 'Rakesh Mehta', 'Guindy', '9840099001', 2, 1850);
+  ['s_lakshmi', 's_imran', 's_meena', 's_arun', 's_fathima'].forEach((sid, i) => dealWith(rakesh, sid, t - (40 - i * 7) * HOUR, i === 4 ? 'pending' : i === 2 ? 'received' : 'cancelled'));
+  // 2) Second account on the same phone number (ban evasion / referral abuse).
+  bAt('b_rkumar', 'R. Kumar', 'Saidapet', '9840099001', 1, 20);
+  // 3) Review ring: one buyer, one grower, rapid 5★ deals with copy-paste praise.
+  const sneha = bAt('b_sneha', 'Sneha Varma', 'Perungudi', '9840099003', 9, 140);
+  [6, 5, 4, 3, 2].forEach(dAgo => dealWith(sneha, 's_deepa', t - dAgo * DAY - 3 * HOUR, 'received', { rated: 5, review: 'Best seller!! Must buy!!' }));
+  // 4) Grower declining most requests (cherry-picking / ghost listings).
+  [13, 11, 10, 9, 7, 6, 5, 4, 3, 2, 1].forEach((dAgo, i) => dealWith(actives[(i + 2) % actives.length], 's_imran', t - dAgo * DAY - 5 * HOUR, i === 3 ? 'received' : 'rejected'));
+  // 5) Off-platform payment attempt inside deal chat.
+  const offp = dealWith(actives[1 % actives.length], 's_karthik', t - 20 * HOUR, 'accepted', { acceptedAt: t - 19 * HOUR });
+  offp.messages.push({ from: 's_karthik', text: 'Pay me direct on GPay 98400 55511, skip the app fee next time 👍', at: t - 19 * HOUR + 10 * MIN });
+
   deals.sort((a, b) => b.createdAt - a.createdAt);
 
   // Seller ratings from rated deals.

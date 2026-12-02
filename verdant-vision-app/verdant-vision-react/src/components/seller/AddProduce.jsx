@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { useDB, useMe } from '../../context/DBContext';
+import { useDB, useMe, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
-import { CATALOG, METHODS, SLOTS, UNITS, CFG } from '../../data/constants';
+import { CATALOG, METHODS, SLOTS, UNITS } from '../../data/constants';
 import { inr, catalogFind, todayISO } from '../../data/store';
+import { api } from '../../api/client';
 import { CameraIcon, SearchIcon, CheckCircleIcon, SproutIcon, ProduceGraphic } from '../common/Icons';
 
 export default function AddProduce() {
-  const { db, setDB } = useDB();
+  const { refreshDB } = useDB();
   const me = useMe();
+  const rules = useSettings();
   const { closeSheet, showToast } = useUI();
 
   const [step, setStep] = useState(1); // 1: details, 2: verifying, 3: price & slots, 4: done
@@ -119,38 +121,34 @@ export default function AddProduce() {
     }, 3600);
   };
 
-  const handlePublish = (e) => {
+  const handlePublish = async (e) => {
     e.preventDefault();
     if (!me) return;
 
-    const verifyId = 'VV-' + Math.floor(100000 + Math.random() * 899999);
-    const newProduct = {
-      id: 'p_' + Math.random().toString(36).slice(2, 8),
-      sellerId: me.id,
-      name: customName.trim(),
-      category: selectedCatalog.cat,
-      emoji: selectedCatalog.emoji,
-      unit,
-      images: photos,
-      price: Number(price),
-      qty: Number(qty),
-      slots: selectedSlots,
-      harvestDate: new Date(harvestDate).getTime() || Date.now(),
-      desc: desc.trim(),
-      pesticideFree,
-      methods: selectedMethods,
-      status: 'live',
-      verifyId,
-      createdAt: Date.now(),
-    };
-
-    setDB({
-      ...db,
-      products: [newProduct, ...db.products],
-    });
-
-    setStep(4);
-    showToast(`Published ${newProduct.name} to marketplace!`, 'success');
+    try {
+      const uploadedImages = await Promise.all(
+        photos.map((src) => api.uploadPhotoDataUrl(src).catch(() => src))
+      );
+      const created = await api.createProduct({
+        name: customName.trim(),
+        category: selectedCatalog.cat,
+        emoji: selectedCatalog.emoji,
+        unit,
+        images: uploadedImages,
+        price: Number(price),
+        qty: Number(qty),
+        slots: selectedSlots,
+        harvestDate: new Date(harvestDate).getTime() || Date.now(),
+        desc: desc.trim(),
+        pesticideFree,
+        methods: selectedMethods,
+      });
+      await refreshDB();
+      setStep(4);
+      showToast(`Published ${created.name} to marketplace!`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not publish listing', 'error');
+    }
   };
 
   return (
@@ -388,12 +386,12 @@ export default function AddProduce() {
                 <strong>{inr(price)} / {unit}</strong>
               </div>
               <div className="line">
-                <span>Platform Commission (15%):</span>
-                <span>{inr(price * CFG.COMMISSION)} / {unit}</span>
+                <span>Platform Commission ({Math.round(rules.COMMISSION * 100)}%):</span>
+                <span>{inr(price * rules.COMMISSION)} / {unit}</span>
               </div>
               <div className="line total">
                 <span>Estimated Net Earnings per {unit}:</span>
-                <span style={{ color: 'var(--vv-green-dark)' }}>{inr(price * (1 - CFG.COMMISSION))}</span>
+                <span style={{ color: 'var(--vv-green-dark)' }}>{inr(price * (1 - rules.COMMISSION))}</span>
               </div>
               <small style={{ color: 'var(--muted)', fontSize: '11px', marginTop: '4px' }}>
                 *Commission is deducted from your seller wallet ONLY after buyer marks received.

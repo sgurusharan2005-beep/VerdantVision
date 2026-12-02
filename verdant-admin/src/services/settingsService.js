@@ -1,7 +1,8 @@
-import { run, fail, audit } from './core';
-import { commit, replaceAll, getSnapshot } from '../data/store';
-import { DEFAULT_SETTINGS, DEFAULT_ADMIN_CONFIG, ROLES, can } from '../data/constants';
-import { hashPassword, newSalt } from '../lib/files';
+/* Settings, team, RBAC and data → /v1/admin/settings|team|rbac|me|backup */
+import { call, fail, enc } from './core';
+import { getSnapshot } from '../data/store';
+import { DEFAULT_SETTINGS, DEFAULT_ADMIN_CONFIG, getRoles } from '../data/constants';
+import { readSession, writeSession } from '../lib/api';
 import { round2 } from '../lib/format';
 
 export function validateRules(S) {
@@ -14,92 +15,91 @@ export function validateRules(S) {
 }
 
 export function saveRules(actor, S) {
-  return run(actor, 'settings.rules', db => {
-    const clean = Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map(k => [k, round2(+S[k])]));
-    clean.COMMISSION = Math.round(+S.COMMISSION * 10000) / 10000;
-    const err = validateRules(clean); if (err) fail(err);
-    const changes = Object.keys(clean).filter(k => db.settings[k] !== clean[k]).map(k => `${k}: ${db.settings[k]} → ${clean[k]}`);
-    if (!changes.length) fail('Nothing changed.');
-    Object.assign(db.settings, clean);
-    audit(db, actor, 'Marketplace rules updated', changes.join(', '));
-    return changes.length;
-  });
+  const clean = Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map(k => [k, round2(+S[k])]));
+  clean.COMMISSION = Math.round(+S.COMMISSION * 10000) / 10000;
+  const err = validateRules(clean); if (err) fail(err);
+  const cur = getSnapshot()?.settings || {};
+  const changed = Object.keys(clean).filter(k => cur[k] !== clean[k]).length;
+  if (!changed) fail('Nothing changed.');
+  return call(actor, 'settings.rules', async api => { await api.put('/v1/admin/settings/rules', clean); return changed; });
 }
 
 export function savePolicies(actor, C) {
-  return run(actor, 'settings.rules', db => {
-    const clean = { ...db.adminConfig };
-    for (const k of Object.keys(DEFAULT_ADMIN_CONFIG)) {
-      if (typeof DEFAULT_ADMIN_CONFIG[k] === 'boolean') clean[k] = !!C[k];
-      else { const v = +C[k]; if (!Number.isFinite(v) || v <= 0) fail('All policy values must be positive numbers.'); clean[k] = v; }
-    }
-    if (clean.idleMinutes < 5 || clean.idleMinutes > 480) fail('Idle sign-out must be between 5 and 480 minutes.');
-    const changes = Object.keys(clean).filter(k => db.adminConfig[k] !== clean[k]).map(k => `${k}: ${db.adminConfig[k]} → ${clean[k]}`);
-    if (!changes.length) fail('Nothing changed.');
-    db.adminConfig = clean;
-    audit(db, actor, 'Admin policies updated', changes.join(', '));
-  });
+  const clean = {};
+  for (const k of Object.keys(DEFAULT_ADMIN_CONFIG)) {
+    if (typeof DEFAULT_ADMIN_CONFIG[k] === 'boolean') clean[k] = !!C[k];
+    else { const v = +C[k]; if (!Number.isFinite(v) || v <= 0) fail('All policy values must be positive numbers.'); clean[k] = v; }
+  }
+  if (clean.idleMinutes < 5 || clean.idleMinutes > 480) fail('Idle sign-out must be between 5 and 480 minutes.');
+  return call(actor, 'settings.rules', api => api.put('/v1/admin/settings/policies', clean));
 }
 
-/* ---------- Team (RBAC) ---------- */
+/* ---------- Team & RBAC ---------- */
 const PASS_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 export const passwordProblem = p => (PASS_RE.test(p || '') ? null : 'Use at least 8 characters with letters and numbers.');
+const adminId = email => {
+  const a = (getSnapshot()?.admins || []).find(x => x.email === email);
+  if (!a?.id) fail('Admin not found.');
+  return a.id;
+};
 
-export async function addAdmin(actor, { name, email, role, password }) {
-  if (!can(actor, 'team.manage')) throw new Error("Your admin role doesn't allow this action.");
+export function addAdmin(actor, { name, email, role, password }) {
   email = (email || '').trim().toLowerCase(); name = (name || '').trim();
-  if (name.length < 2) throw new Error('Enter a name.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email.');
-  if (!ROLES[role]) throw new Error('Choose a role.');
-  const pp = passwordProblem(password); if (pp) throw new Error(pp);
-  const salt = newSalt(), passHash = await hashPassword(password, salt);
-  return run(actor, 'team.manage', db => {
-    if (db.admins.some(a => a.email === email)) fail('An admin with this email already exists.');
-    db.admins.push({ email, name, role, salt, passHash, active: true, createdAt: Date.now(), createdBy: actor.email, mustChangePassword: true });
-    audit(db, actor, 'Admin added', `${name} <${email}> as ${ROLES[role].label}`);
-  });
+  if (name.length < 2) fail('Enter a name.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter a valid email.');
+  if (!getRoles(getSnapshot())[role]) fail('Choose a role.');
+  const pp = passwordProblem(password); if (pp) fail(pp);
+  return call(actor, 'team.manage', api => api.post('/v1/admin/team', { name, email, role, password }));
 }
-
-const activeSupers = db => db.admins.filter(a => a.role === 'super_admin' && a.active !== false);
 
 export function updateAdmin(actor, email, { role, active }) {
-  return run(actor, 'team.manage', db => {
-    const a = db.admins.find(x => x.email === email); if (!a) fail('Admin not found.');
-    if (email === actor.email && (active === false || (role && role !== a.role))) fail("You can't change your own role or deactivate yourself.");
-    const losingSuper = a.role === 'super_admin' && ((role && role !== 'super_admin') || active === false);
-    if (losingSuper && activeSupers(db).length <= 1) fail('Keep at least one active super admin.');
-    const changes = [];
-    if (role && role !== a.role) { if (!ROLES[role]) fail('Unknown role.'); changes.push(`role ${a.role} → ${role}`); a.role = role; }
-    if (active !== undefined && active !== a.active) { changes.push(active ? 'reactivated' : 'deactivated'); a.active = active; }
-    if (!changes.length) return;
-    audit(db, actor, 'Admin updated', `${a.email}: ${changes.join(', ')}`);
+  if (email === actor.email && (active === false || (role && role !== actor.role))) fail("You can't change your own role or deactivate yourself.");
+  return call(actor, 'team.manage', api => api.patch(`/v1/admin/team/${enc(adminId(email))}`, { ...(role ? { role } : {}), ...(active !== undefined ? { active } : {}) }));
+}
+
+export function setAdminOverrides(actor, email, { allow = [], deny = [] }) {
+  return call(actor, 'team.manage', api => api.put(`/v1/admin/team/${enc(adminId(email))}/overrides`, { allow, deny }));
+}
+
+export function saveRolePermissions(actor, rolePermsMap) {
+  return call(actor, 'team.manage', async api => {
+    const out = await api.put('/v1/admin/rbac/roles', { roles: rolePermsMap || {} });
+    return Object.keys(out?.roles || {}).length;
   });
 }
 
-export async function setPassword(actor, email, password, { reset = false } = {}) {
-  const pp = passwordProblem(password); if (pp) throw new Error(pp);
-  if (email !== actor.email && !can(actor, 'team.manage')) throw new Error("Your admin role doesn't allow this action.");
-  const salt = newSalt(), passHash = await hashPassword(password, salt);
-  return run(actor, null, db => {
-    const a = db.admins.find(x => x.email === email); if (!a) fail('Admin not found.');
-    a.salt = salt; a.passHash = passHash; delete a.pass;
-    a.mustChangePassword = reset && email !== actor.email;
-    audit(db, actor, reset ? 'Admin password reset' : 'Password changed', email);
-  });
+export function createRole(actor, { label, desc, cloneFrom = 'support' }) {
+  if ((label || '').trim().length < 2) fail('Role name must be at least 2 characters.');
+  return call(actor, 'team.manage', async api => (await api.post('/v1/admin/rbac/roles', { label: label.trim(), desc: (desc || '').trim(), cloneFrom })).key);
+}
+
+export function deleteRole(actor, key) {
+  return call(actor, 'team.manage', api => api.del(`/v1/admin/rbac/roles/${enc(key)}`));
+}
+
+export function resetRbacDefaults(actor) {
+  return call(actor, 'team.manage', api => api.post('/v1/admin/rbac/reset'));
+}
+
+/**
+ * Own password: POST /v1/admin/me/password (current password required, except for the forced change
+ * after a reset). The server signs out every other session and returns a fresh one for this tab.
+ * Someone else's: POST /v1/admin/team/:id/password (they must change it at next sign-in).
+ */
+export function setPassword(actor, email, password, { reset = false, current } = {}) {
+  const pp = passwordProblem(password); if (pp) fail(pp);
+  if (email === actor.email) {
+    return call(actor, null, async api => {
+      const out = await api.post('/v1/admin/me/password', { currentPassword: current, newPassword: password });
+      const s = readSession();
+      if (s && out?.session) writeSession({ ...s, accessToken: out.session.accessToken, refreshToken: out.session.refreshToken });
+    });
+  }
+  return call(actor, 'team.manage', api => api.post(`/v1/admin/team/${enc(adminId(email))}/password`, { password, reset }));
 }
 
 /* ---------- Data ---------- */
-export function restoreBackup(actor, data, filename) {
-  if (!can(actor, 'data.manage')) return Promise.reject(new Error("Your admin role doesn't allow this action."));
-  return new Promise((resolve, reject) => {
-    try {
-      if (!data || data.version !== 1 || !Array.isArray(data.users)) throw new Error("That file isn't a valid Verdant Vision backup.");
-      // Keep the current admin team so a restore can never lock everyone out.
-      const admins = getSnapshot()?.admins || data.admins;
-      replaceAll({ ...data, admins });
-      commit(db => audit(db, actor, 'Backup restored', filename));
-      resolve();
-    } catch (e) { reject(e); }
-  });
+export async function restoreBackup() {
+  fail('Restoring a backup replaces the live database, so it is done on the server: `npm run db:import -- backup.json` in the backend folder.');
 }
-export const logBackup = actor => run(actor, 'data.manage', db => audit(db, actor, 'Backup downloaded', ''));
+export const logBackup = actor => call(actor, 'data.manage', api => api.post('/v1/admin/backup/downloaded'));

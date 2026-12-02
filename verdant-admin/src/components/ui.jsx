@@ -31,6 +31,7 @@ const ICONS = {
   alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   send: '<path d="M4 12 20 4l-6 16-3-7z"/>', plus: '<path d="M12 5v14M5 12h14"/>', menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', ext: '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v6H4V5h6"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   map: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5z"/><path d="M9 4v13M15 6.5v13"/>', pulse: '<path d="M3 12h4l2.5-6 5 12 2.5-6H21"/>',
   pie: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>', keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
@@ -197,8 +198,14 @@ export function useAction() {
 }
 
 /* ---------- Data table: sort, paginate, optional row selection ---------- */
-export function DataTable({ columns, rows, rowKey = r => r.id, empty, pageSize = 25, initialSort, selectable, selected, onSelect, onRowClick, dense }) {
-  const [sort, setSort] = useState(initialSort || null);
+export function DataTable({ columns, rows, rowKey = r => r.id, empty, pageSize = 25, initialSort, sort: controlledSort, onSortChange, activeRowId, selectable, selected, onSelect, onRowClick, dense }) {
+  const [innerSort, setInnerSort] = useState(initialSort || null);
+  const sort = controlledSort !== undefined ? controlledSort : innerSort;
+  const setSort = next => {
+    const val = typeof next === 'function' ? next(sort) : next;
+    if (onSortChange) onSortChange(val);
+    if (controlledSort === undefined) setInnerSort(val);
+  };
   const [page, setPage] = useState(0);
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -231,7 +238,7 @@ export function DataTable({ columns, rows, rowKey = r => r.id, empty, pageSize =
             {shown.map(r => {
               const k = rowKey(r);
               return (
-                <tr key={k} className={`${onRowClick ? 'clickable' : ''} ${selectable && selected.has(k) ? 'is-sel' : ''}`} onClick={onRowClick ? e => { if (!e.target.closest('button,a,input,label')) onRowClick(r); } : undefined}>
+                <tr key={k} className={`${onRowClick ? 'clickable' : ''} ${selectable && selected.has(k) ? 'is-sel' : ''} ${activeRowId === k ? 'is-active-row' : ''}`} onClick={onRowClick ? e => { if (!e.target.closest('button,a,input,label')) onRowClick(r); } : undefined}>
                   {selectable && <td className="sel"><input type="checkbox" checked={selected.has(k)} onChange={() => toggle(k)} aria-label="Select row" /></td>}
                   {columns.map(c => <td key={c.key} data-label={c.label} className={`${c.align === 'right' ? 'r' : ''} ${c.className || ''}`}>{c.render(r)}</td>)}
                 </tr>

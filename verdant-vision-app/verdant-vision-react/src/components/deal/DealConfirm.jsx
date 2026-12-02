@@ -1,46 +1,41 @@
 import React from 'react';
-import { useDB, useMe } from '../../context/DBContext';
+import { useDB, useMe, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
-import { inr, createDeal } from '../../data/store';
-import { CFG } from '../../data/constants';
+import { inr } from '../../data/store';
+import { api } from '../../api/client';
 import SketchDraw from '../common/SketchDraw';
 import { ProduceGraphic, InfoIcon } from '../common/Icons';
 
 export default function DealConfirm({ product, qty }) {
-  const { db, setDB } = useDB();
+  const { refreshDB } = useDB();
   const me = useMe();
+  const rules = useSettings();
   const { closeSheet, openSheet, showToast } = useUI();
 
   const totalAmount = product.price * qty;
   const buyerWallet = me?.buyerWallet || 0;
-  const canAfford = buyerWallet >= CFG.DEAL_FEE;
+  const canAfford = buyerWallet >= rules.DEAL_FEE;
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!me) {
       openSheet('LOGIN');
       return;
     }
     if (!canAfford) {
-      showToast(`Insufficient wallet balance. Minimum ₹${CFG.DEAL_FEE} needed.`, 'error');
-      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: CFG.BUYER_MIN });
+      showToast(`Insufficient wallet balance. Minimum ₹${rules.DEAL_FEE} needed.`, 'error');
+      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: rules.BUYER_MIN });
       return;
     }
 
-    const [newDB, err] = createDeal(db, me.id, product.id, qty);
-    if (err) {
-      showToast(err, 'error');
-      return;
+    try {
+      await api.createDeals([{ productId: product.id, qty }]);
+      await refreshDB();
+      showToast(`Deal request sent! ₹${rules.DEAL_FEE} fee reserved.`, 'success');
+      closeSheet();
+      window.location.hash = '#/cart';
+    } catch (e) {
+      showToast(e.message || 'Could not send deal request', 'error');
     }
-
-    const cartKey = me.id;
-    const currentCart = newDB.carts[cartKey] || [];
-    const updatedCart = currentCart.filter((item) => item.productId !== product.id);
-    newDB.carts[cartKey] = updatedCart;
-
-    setDB(newDB);
-    showToast(`Deal request sent! ₹${CFG.DEAL_FEE} fee reserved.`, 'success');
-    closeSheet();
-    window.location.hash = '#/cart';
   };
 
   return (
@@ -87,11 +82,11 @@ export default function DealConfirm({ product, qty }) {
           </div>
           <div className="qc-2d-ledger-row">
             <span>Deal Reservation Fee (From wallet now)</span>
-            <strong style={{ color: '#15803D' }}>{inr(CFG.DEAL_FEE)}</strong>
+            <strong style={{ color: '#15803D' }}>{inr(rules.DEAL_FEE)}</strong>
           </div>
           <div className="qc-2d-ledger-total">
             <span>Deducted from Wallet Now</span>
-            <span>{inr(CFG.DEAL_FEE)}</span>
+            <span>{inr(rules.DEAL_FEE)}</span>
           </div>
         </div>
 
@@ -105,7 +100,7 @@ export default function DealConfirm({ product, qty }) {
             <button
               type="button"
               className="qc-cart-topup-btn"
-              onClick={() => openSheet('TOP_UP', { wallet: 'buyer', minNeeded: CFG.BUYER_MIN })}
+              onClick={() => openSheet('TOP_UP', { wallet: 'buyer', minNeeded: rules.BUYER_MIN })}
             >
               Top Up Now
             </button>
@@ -122,8 +117,8 @@ export default function DealConfirm({ product, qty }) {
           </div>
           <ul>
             <li>Grower reviews and accepts or declines right away.</li>
-            <li>If declined: full <strong>{inr(CFG.REJECT_REFUND)} refund</strong> returns to your wallet.</li>
-            <li>Cancel within <strong>4 hours</strong> for a {inr(CFG.CANCEL_REFUND)} refund.</li>
+            <li>If declined: full <strong>{inr(rules.REJECT_REFUND)} refund</strong> returns to your wallet.</li>
+            <li>Cancel within <strong>{rules.CANCEL_HOURS} hours</strong> for a {inr(rules.CANCEL_REFUND)} refund.</li>
             <li>Pay {inr(totalAmount)} directly to the grower during handover.</li>
           </ul>
         </div>
@@ -138,7 +133,7 @@ export default function DealConfirm({ product, qty }) {
             onClick={handleConfirm}
             disabled={!canAfford}
           >
-            Confirm & Pay {inr(CFG.DEAL_FEE)} →
+            Confirm & Pay {inr(rules.DEAL_FEE)} →
           </button>
         </div>
       </div>

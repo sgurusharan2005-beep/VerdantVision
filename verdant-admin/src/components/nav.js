@@ -16,9 +16,14 @@ export const NAV_GROUPS = [
     { to: '/reviews', label: 'Ratings & reviews', icon: 'star', perm: 'products.view', badge: s => s.reviewFlags || null, key: 'r', isNew: true },
     { to: '/broadcasts', label: 'Broadcasts', icon: 'bell', perm: 'broadcasts.manage', key: 'b' }
   ] },
+  { label: 'Trust & automation', items: [
+    { to: '/risk', label: 'Risk center', icon: 'shield', perm: 'risk.view', badge: s => s.riskOpen || null, badgeTone: 'danger', key: 'k', isNew: true },
+    { to: '/automations', label: 'Automations', icon: 'zap', perm: 'automations.manage', key: 'm', isNew: true }
+  ] },
   { label: 'Money & insight', items: [
     { to: '/finance', label: 'Wallets & finance', icon: 'wallet', perm: 'finance.view', badge: s => s.pendingAdj, key: 'f' },
     { to: '/analytics', label: 'Reports & analytics', icon: 'trend', perm: 'analytics.view', key: 'i' },
+    { to: '/market', label: 'Market intelligence', icon: 'pulse', perm: 'analytics.view', key: 'x', isNew: true },
     { to: '/audit', label: 'Audit log', icon: 'list', perm: 'audit.view', key: 'o' }
   ] },
   { label: null, items: [

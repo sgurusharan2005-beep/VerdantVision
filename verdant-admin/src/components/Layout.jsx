@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useDB, getLastSync } from '../data/store';
+import { useDB, getLastSync, isBackendOnline, syncFromServer } from '../data/store';
 import { stats } from '../data/selectors';
 import { activityFeed } from '../data/insights';
-import { ROLES } from '../data/constants';
+import { riskCases } from '../data/risk';
+import { runDueAutomations } from '../services/automationService';
+import { useToast } from '../context/ToastContext';
+import { getRoles } from '../data/constants';
 import { ago } from '../lib/format';
 import { useTheme } from '../lib/theme';
 import { Icon, Logo, Avatar, Modal } from './ui';
@@ -16,7 +19,13 @@ function SyncDot() {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 15e3); return () => clearInterval(t); }, []);
   const s = Math.round((Date.now() - getLastSync()) / 1000);
-  return <span className="sync" title="Data syncs live across open admin tabs"><i />{db ? `Live · updated ${s < 60 ? 'just now' : Math.round(s / 60) + ' min ago'}` : 'Offline'}</span>;
+  const online = !!db && isBackendOnline();
+  return (
+    <button type="button" className="sync" onClick={() => syncFromServer().catch(() => {})} title="Connected to shared backend API — click to sync now">
+      <i style={online ? undefined : { background: '#E8624A' }} />
+      {online ? `Live · synced ${s < 60 ? 'just now' : Math.round(s / 60) + ' min ago'}` : 'Offline'}
+    </button>
+  );
 }
 
 /* Activity bell: what happened on the marketplace since this admin last looked. */
@@ -73,6 +82,10 @@ function Shortcuts({ open, onClose, items }) {
         <div><kbd>Ctrl</kbd> <kbd>K</kbd><span>Search anything</span></div>
         <div><kbd>?</kbd><span>This help</span></div>
         <div><kbd>T</kbd><span>Toggle dark mode</span></div>
+        <div><kbd>J</kbd> / <kbd>K</kbd><span>Next / previous triage item</span></div>
+        <div><kbd>1</kbd>–<kbd>4</kbd>, <kbd>C</kbd><span>Verification checks / check all</span></div>
+        <div><kbd>A</kbd> / <kbd>R</kbd> / <kbd>X</kbd><span>Approve / Changes / Reject</span></div>
+        <div><kbd>Z</kbd>, <kbd>Ctrl</kbd> <kbd>↵</kbd><span>Zoom photo / Submit decision</span></div>
         {items.map(n => <div key={n.to}><kbd>G</kbd> <kbd>{n.key.toUpperCase()}</kbd><span>{n.label}</span></div>)}
       </div>
     </Modal>
@@ -82,7 +95,18 @@ function Shortcuts({ open, onClose, items }) {
 export default function Layout() {
   const { admin, can, signOut } = useAuth();
   const db = useDB();
-  const st = useMemo(() => stats(db), [db]);
+  const riskOpen = useMemo(() => (can('risk.view') ? riskCases(db).filter(c => (c.status === 'open' || c.status === 'reopened') && c.level === 'high').length : 0), [db, can]);
+  const st = useMemo(() => ({ ...stats(db), riskOpen }), [db, riskOpen]);
+  const toast = useToast();
+  const canAuto = can('automations.manage');
+  // Automation scheduler: checks every minute; the service only runs when due and never twice across tabs.
+  useEffect(() => {
+    if (!canAuto) return undefined;
+    const tick = () => runDueAutomations(admin).then(n => { if (n) toast(`Automations sent ${n} message${n === 1 ? '' : 's'}`); }).catch(() => {});
+    tick();
+    const t = setInterval(tick, 60e3);
+    return () => clearInterval(t);
+  }, [admin, canAuto, toast]);
   const [menu, setMenu] = useState(false);
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
@@ -152,7 +176,7 @@ export default function Layout() {
           </div>
           <div className="top-me">
             <Avatar name={admin.name || admin.email} tone="dark" />
-            <span className="hide-s"><b>{admin.name || admin.email}</b><small>{ROLES[admin.role]?.label}</small></span>
+            <span className="hide-s"><b>{admin.name || admin.email}</b><small>{getRoles(db)[admin.role]?.label || admin.role}</small></span>
             <button type="button" className="icon-btn" onClick={() => signOut()} aria-label="Sign out" title="Sign out"><Icon name="logout" /></button>
           </div>
         </header>

@@ -3,10 +3,11 @@ import { useDB, useMe } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { AREAS } from '../../data/constants';
 import { distKm } from '../../data/store';
+import { api } from '../../api/client';
 import { PinIcon } from '../common/Icons';
 
 export default function LocationPicker() {
-  const { db, setDB, setSession } = useDB();
+  const { db, setSession, refreshDB } = useDB();
   const me = useMe();
   const { closeSheet, showToast } = useUI();
 
@@ -19,12 +20,15 @@ export default function LocationPicker() {
     a.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleSelectArea = (area) => {
+  const handleSelectArea = async (area) => {
     if (me) {
-      const updatedUsers = db.users.map((u) =>
-        u.id === me.id ? { ...u, area: area.name, lat: area.lat, lng: area.lng } : u
-      );
-      setDB({ ...db, users: updatedUsers });
+      try {
+        await api.updateMe({ area: area.name });
+        await refreshDB();
+      } catch (e) {
+        showToast(e.message || 'Could not update area', 'error');
+        return;
+      }
     } else {
       setSession({ guestArea: area.name });
     }

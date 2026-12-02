@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
-import { useDB, useMe } from '../../context/DBContext';
+import { useDB, useMe, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
-import { inr, topUpWallet } from '../../data/store';
-import { CFG } from '../../data/constants';
+import { inr } from '../../data/store';
+import { api } from '../../api/client';
 import { AlertCircleIcon, LightningIcon, WalletIcon } from '../common/Icons';
 import SketchDraw from '../common/SketchDraw';
 
 export default function TopUp({ wallet = 'buyer', minNeeded }) {
-  const { db, setDB } = useDB();
+  const { refreshDB } = useDB();
   const me = useMe();
+  const rules = useSettings();
   const { closeSheet, showToast } = useUI();
 
   const isBuyer = wallet === 'buyer';
   const currentBal = me ? (isBuyer ? me.buyerWallet : me.sellerWallet) : 0;
-  const minRequired = minNeeded || (isBuyer ? CFG.BUYER_MIN : CFG.SELLER_MIN);
+  const minRequired = minNeeded || (isBuyer ? rules.BUYER_MIN : rules.SELLER_MIN);
 
   const [amount, setAmount] = useState(100);
   const [method, setMethod] = useState('upi'); // upi, card, netbanking
@@ -22,7 +23,7 @@ export default function TopUp({ wallet = 'buyer', minNeeded }) {
 
   const presets = isBuyer ? [50, 100, 200, 500] : [100, 250, 500, 1000];
 
-  const handleTopUp = () => {
+  const handleTopUp = async () => {
     if (!me) {
       showToast('Please log in first', 'error');
       closeSheet();
@@ -34,21 +35,19 @@ export default function TopUp({ wallet = 'buyer', minNeeded }) {
     }
 
     setProcessing(true);
-    setTimeout(() => {
-      const [newDB, err] = topUpWallet(db, me.id, wallet, amount);
-      if (err) {
-        showToast(err, 'error');
-        setProcessing(false);
-        return;
-      }
-      setDB(newDB);
+    try {
+      await api.topUpWallet(wallet, amount);
+      await refreshDB();
       setProcessing(false);
       setCompleted(true);
       showToast(`Added ${inr(amount)} to ${isBuyer ? 'Buyer' : 'Grower'} Wallet`, 'success');
       setTimeout(() => {
         closeSheet();
-      }, 650);
-    }, 450);
+      }, 550);
+    } catch (e) {
+      showToast(e.message || 'Top-up failed', 'error');
+      setProcessing(false);
+    }
   };
 
   return (
@@ -70,7 +69,7 @@ export default function TopUp({ wallet = 'buyer', minNeeded }) {
             <small>{isBuyer ? 'Available Buyer Balance' : 'Available Grower Balance'}</small>
             <div className="qc-2d-wallet-amt">{inr(currentBal)}</div>
             <div className="qc-2d-wallet-note">
-              Min required: <strong>{inr(minRequired)}</strong> • {isBuyer ? 'For ₹2 deal reservation' : 'For 15% fee settlement'}
+              Min required: <strong>{inr(minRequired)}</strong> • {isBuyer ? `For ${inr(rules.DEAL_FEE)} deal reservation` : `For ${Math.round(rules.COMMISSION * 100)}% fee settlement`}
             </div>
           </div>
           <div className="qc-2d-sketch-wrap">
@@ -82,7 +81,7 @@ export default function TopUp({ wallet = 'buyer', minNeeded }) {
           <div className="qc-2d-alert" style={{ marginBottom: '14px' }}>
             <AlertCircleIcon size={17} color="#DC2626" />
             <div>
-              Balance is below {inr(minRequired)}. Add funds to {isBuyer ? 'initiate deals (₹2 fee)' : 'accept incoming buyer requests'}.
+              Balance is below {inr(minRequired)}. Add funds to {isBuyer ? `initiate deals (${inr(rules.DEAL_FEE)} fee)` : 'accept incoming buyer requests'}.
             </div>
           </div>
         )}

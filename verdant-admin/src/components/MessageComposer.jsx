@@ -4,9 +4,9 @@ import { useToast } from '../context/ToastContext';
 import { sendMessage, TEMPLATES, fill, MAX_RECIPIENTS } from '../services/messageService';
 import { Modal, Button, Field, Icon, Avatar, Banner } from './ui';
 
-const TEMPLATE_LABELS = {
+export const TEMPLATE_LABELS = {
   welcome: 'Welcome', firstOrder: 'First order nudge', secondOrder: 'Second order', newHarvest: 'New harvests', thanks: 'Thank you',
-  winback: 'Win-back', sellerOnboard: 'Finish verification', sellerFix: 'Fix account', sellerDemand: 'Local demand', sellerThanks: 'Top grower', custom: 'Blank'
+  winback: 'Win-back', sellerOnboard: 'Finish verification', sellerFix: 'Fix account', sellerDemand: 'Local demand', sellerThanks: 'Top grower', topUp: 'Top-up reminder', custom: 'Blank'
 };
 
 /**

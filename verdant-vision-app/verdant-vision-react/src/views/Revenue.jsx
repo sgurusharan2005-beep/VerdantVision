@@ -1,14 +1,14 @@
 import React, { useRef, useLayoutEffect } from 'react';
 import gsap from 'gsap';
-import { useDB, useMe } from '../context/DBContext';
+import { useDB, useMe, useSettings } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { inr, sellerStats, fmtDate, fmtTime } from '../data/store';
-import { CFG } from '../data/constants';
 import { ChartBarIcon, InfoIcon, WalletIcon } from '../components/common/Icons';
 
 export default function Revenue() {
   const { db } = useDB();
   const me = useMe();
+  const rules = useSettings();
   const { openSheet } = useUI();
   const rootRef = useRef(null);
 
@@ -183,7 +183,7 @@ export default function Revenue() {
   const maxCropTotal = topProducts.length ? topProducts[0][1] : 1;
 
   // Seller reserve meter (0..8 ticks toward healthy threshold)
-  const healthyCap = Math.max(CFG.SELLER_MIN * 2, 200);
+  const healthyCap = Math.max(rules.SELLER_MIN * 2, 200);
   const filledTicks = Math.min(8, Math.max(1, Math.round((me.sellerWallet / healthyCap) * 8)));
 
   return (
@@ -208,7 +208,7 @@ export default function Revenue() {
               {inr(me.sellerWallet)}
             </div>
             <p className="qc-rev-wallet-note">
-              Min reserve: <strong>{inr(CFG.SELLER_MIN)}</strong> • 15% commission settled on handover
+              Min reserve: <strong>{inr(rules.SELLER_MIN)}</strong> • {Math.round(rules.COMMISSION * 100)}% commission settled on handover
             </p>
           </div>
 

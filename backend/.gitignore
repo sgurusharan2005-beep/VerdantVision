@@ -1,0 +1,7 @@
+node_modules/
+.env
+.env.*.local
+storage/
+storage-test/
+coverage/
+*.log

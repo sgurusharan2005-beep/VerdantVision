@@ -8,6 +8,7 @@ import { setFeatured, hideListings, unhideListings } from '../services/productSe
 import { inr, fmtDate, fmtDateTime, matches, ago, sum } from '../lib/format';
 import { exportCSV } from '../lib/files';
 import { PageHead, Card, DataTable, SearchBox, FilterChips, Button, Chip, ProductCell, ProductStatus, Modal, KV, Banner, UserCell, Lightbox, ConfirmDialog, Icon, useAction } from '../components/ui';
+import SavedViews from '../components/SavedViews';
 import { useToast } from '../context/ToastContext';
 
 function ProductPanel({ p, db, onClose, onHide }) {
@@ -51,6 +52,14 @@ export default function Products() {
   const [sp, setSp] = useSearchParams();
   const f = sp.get('f') || 'all', q = sp.get('q') || '', cat = sp.get('cat') || 'all', open = sp.get('open');
   const set = (k, v) => { const n = new URLSearchParams(sp); v && v !== 'all' ? n.set(k, v) : n.delete(k); setSp(n, { replace: true }); };
+  const applyView = params => {
+    const n = new URLSearchParams();
+    if (params.f && params.f !== 'all') n.set('f', params.f);
+    if (params.cat && params.cat !== 'all') n.set('cat', params.cat);
+    if (params.q) n.set('q', params.q);
+    setSp(n, { replace: true });
+    setSel(new Set());
+  };
   const [sel, setSel] = useState(new Set());
   const [hideIds, setHideIds] = useState(null);
 
@@ -73,6 +82,7 @@ export default function Products() {
       <PageHead kicker="Catalogue" title="Products & listings" sub="Feature good listings, hide problem ones, and track stock across growers.">
         <Button icon="download" onClick={doExport}>Export CSV</Button>
       </PageHead>
+      <SavedViews page="products" current={{ f, q, cat }} onApply={applyView} />
       <div className="toolbar">
         <SearchBox value={q} onChange={v => set('q', v)} placeholder="Product, grower, area, VV-ID…" />
         <select className="input input-sm" value={cat} onChange={e => set('cat', e.target.value)} aria-label="Category"><option value="all">All categories</option>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>

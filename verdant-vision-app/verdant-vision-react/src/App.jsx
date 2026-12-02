@@ -15,7 +15,6 @@ import Cart from './views/Cart';
 import Revenue from './views/Revenue';
 import Profile from './views/Profile';
 import GrowHub from './views/GrowHub';
-import Admin from './views/Admin';
 
 export default function App() {
   const { db, setSession } = useDB();
@@ -84,8 +83,6 @@ export default function App() {
         return <Profile />;
       case 'grow':
         return <GrowHub />;
-      case 'admin':
-        return <Admin />;
       default:
         return role === 'seller' ? (
           <SellerHome searchQuery={searchQuery} />

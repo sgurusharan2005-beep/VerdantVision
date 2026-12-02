@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { useDB, useMe, useCart } from '../../context/DBContext';
+import { useDB, useMe, useCart, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago, fmtDate, initials } from '../../data/store';
-import { SLOTS, CFG } from '../../data/constants';
+import { SLOTS } from '../../data/constants';
 import { ProduceGraphic, ShieldCheckIcon, StarIcon, ClockIcon, PinIcon, SproutIcon, CartIcon } from '../common/Icons';
 
 export default function ProductDetail({ product }) {
-  const { db, setDB } = useDB();
+  const { db, syncCart } = useDB();
   const me = useMe();
   const cart = useCart();
+  const rules = useSettings();
   const { openSheet, closeSheet, showToast } = useUI();
 
   const [qty, setQty] = useState(1);
@@ -35,17 +36,11 @@ export default function ProductDetail({ product }) {
     let newCart;
     if (existingIndex >= 0) {
       newCart = [...currentCart];
-      newCart[existingIndex].qty = Math.min(product.qty, newCart[existingIndex].qty + qty);
+      newCart[existingIndex] = { ...newCart[existingIndex], qty: Math.min(product.qty, newCart[existingIndex].qty + qty) };
     } else {
       newCart = [...currentCart, { productId: product.id, qty }];
     }
-    setDB({
-      ...db,
-      carts: {
-        ...db.carts,
-        [cartKey]: newCart,
-      },
-    });
+    syncCart(newCart);
     showToast(`Added ${qty} ${product.unit} to cart!`, 'success');
     closeSheet();
   };
@@ -59,10 +54,10 @@ export default function ProductDetail({ product }) {
       showToast('You cannot buy your own produce!', 'error');
       return;
     }
-    // Check wallet balance: buyer min is ₹10 (CFG.BUYER_MIN) and fee is ₹2
-    if (me.buyerWallet < CFG.DEAL_FEE) {
-      showToast(`Low balance! ₹${CFG.DEAL_FEE} deal fee required. Please top up.`, 'error');
-      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: CFG.BUYER_MIN });
+    // Check wallet balance: buyer min and deal fee
+    if (me.buyerWallet < rules.DEAL_FEE) {
+      showToast(`Low balance! ₹${rules.DEAL_FEE} deal fee required. Please top up.`, 'error');
+      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: rules.BUYER_MIN });
       return;
     }
 
@@ -263,7 +258,7 @@ export default function ProductDetail({ product }) {
             onClick={handleInitiateDeal}
             disabled={product.qty <= 0}
           >
-            Initiate Deal ({inr(CFG.DEAL_FEE)} fee)
+            Initiate Deal ({inr(rules.DEAL_FEE)} fee)
           </button>
         </div>
       </div>

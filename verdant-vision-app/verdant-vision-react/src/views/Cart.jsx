@@ -1,16 +1,17 @@
 import React, { useState, useRef, useLayoutEffect } from 'react';
 import gsap from 'gsap';
-import { useDB, useMe, useCart } from '../context/DBContext';
+import { useDB, useMe, useCart, useSettings } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
-import { inr, createDeal } from '../data/store';
-import { CFG } from '../data/constants';
+import { inr } from '../data/store';
+import { api } from '../api/client';
 import DealCard from '../components/deal/DealCard';
 import { CartIcon, PackageIcon, EmptyBasketSvg, EmptyOrdersSvg, ProduceGraphic } from '../components/common/Icons';
 
 export default function Cart() {
-  const { db, setDB } = useDB();
+  const { db, syncCart, refreshDB } = useDB();
   const me = useMe();
   const cart = useCart();
+  const rules = useSettings();
   const { openSheet, showToast } = useUI();
 
   const [tab, setTab] = useState('cart'); // 'cart' | 'deals'
@@ -32,7 +33,7 @@ export default function Cart() {
     (sum, item) => sum + item.product.price * item.qty,
     0
   );
-  const totalDealFees = cartItems.length * CFG.DEAL_FEE;
+  const totalDealFees = cartItems.length * rules.DEAL_FEE;
   const buyerWallet = me?.buyerWallet || 0;
 
   // Filter deals for this buyer
@@ -88,24 +89,12 @@ export default function Cart() {
     const updated = cart.map((item) =>
       item.productId === productId ? { ...item, qty: Math.max(1, newQty) } : item
     );
-    setDB({
-      ...db,
-      carts: {
-        ...db.carts,
-        [cartKey]: updated,
-      },
-    });
+    syncCart(updated);
   };
 
   const handleRemoveItem = (productId) => {
     const updated = cart.filter((item) => item.productId !== productId);
-    setDB({
-      ...db,
-      carts: {
-        ...db.carts,
-        [cartKey]: updated,
-      },
-    });
+    syncCart(updated);
     showToast('Item removed from cart', 'info');
   };
 
@@ -114,15 +103,15 @@ export default function Cart() {
       openSheet('REGISTER', { initialRole: 'buyer' });
       return;
     }
-    if (buyerWallet < CFG.DEAL_FEE) {
-      showToast(`Wallet balance too low! ₹${CFG.DEAL_FEE} needed.`, 'error');
-      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: CFG.BUYER_MIN });
+    if (buyerWallet < rules.DEAL_FEE) {
+      showToast(`Wallet balance too low! ₹${rules.DEAL_FEE} needed.`, 'error');
+      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: rules.BUYER_MIN });
       return;
     }
     openSheet('DEAL_CONFIRM', { product: item.product, qty: item.qty });
   };
 
-  const handleSendAll = () => {
+  const handleSendAll = async () => {
     if (!me) {
       openSheet('REGISTER', { initialRole: 'buyer' });
       return;
@@ -133,22 +122,15 @@ export default function Cart() {
       return;
     }
 
-    let tempDB = db;
-    let successCount = 0;
-
-    for (const item of cartItems) {
-      const [newDB, err] = createDeal(tempDB, me.id, item.product.id, item.qty);
-      if (!err) {
-        tempDB = newDB;
-        successCount++;
-      }
+    try {
+      const created = await api.createDeals(cartItems.map((i) => ({ productId: i.product.id, qty: i.qty })));
+      await refreshDB();
+      showToast(`${created.length} deal requests sent to local growers!`, 'success');
+      setTab('deals');
+      setDealFilter('active');
+    } catch (e) {
+      showToast(e.message || 'Could not send deal requests', 'error');
     }
-
-    tempDB.carts[cartKey] = [];
-    setDB(tempDB);
-    showToast(`${successCount} deal requests sent to local growers!`, 'success');
-    setTab('deals');
-    setDealFilter('active');
   };
 
   return (
@@ -291,7 +273,7 @@ export default function Cart() {
                         className="qc-cart-deal-btn"
                         onClick={() => handleInitiateSingle(item)}
                       >
-                        Deal ({inr(CFG.DEAL_FEE)})
+                        Deal ({inr(rules.DEAL_FEE)})
                       </button>
                     </div>
                   </article>
@@ -305,7 +287,7 @@ export default function Cart() {
                   <strong>{inr(totalProduceAmount)}</strong>
                 </div>
                 <div className="qc-cart-sum-row">
-                  <span>Deal Reservation ({inr(CFG.DEAL_FEE)} × {cartItems.length})</span>
+                  <span>Deal Reservation ({inr(rules.DEAL_FEE)} × {cartItems.length})</span>
                   <strong style={{ color: '#15803D' }}>{inr(totalDealFees)}</strong>
                 </div>
                 <div className="qc-cart-sum-total">

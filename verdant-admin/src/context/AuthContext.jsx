@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useDB } from '../data/store';
-import { can as canDo } from '../data/constants';
+import { useDB, syncFromServer } from '../data/store';
+import { onSessionExpired } from '../lib/api';
 import { readSession, signIn as doSignIn, signOut as doSignOut, touchSession } from '../services/authService';
 
 const AuthCtx = createContext(null);
@@ -10,24 +10,31 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(readSession);
   const [notice, setNotice] = useState(null);
 
-  // Resolve the live admin record every render, so role changes / deactivation apply immediately.
+  // The signed-in admin as the server sees them. Permissions are computed by the server
+  // (role + custom RBAC + personal overrides), so the UI never disagrees with the API.
   const admin = useMemo(() => {
-    if (!session || !db) return null;
-    const a = db.admins.find(x => x.email === session.email);
-    return a && a.active !== false ? a : null;
+    if (!session || !db?.me) return null;
+    const rec = db.admins.find(x => x.email === db.me.email) || {};
+    return { ...rec, email: db.me.email, name: db.me.name || rec.name, role: db.me.role, active: true, mustChangePassword: !!db.me.mustChangePassword, permissions: db.me.permissions };
   }, [session, db]);
 
   const signOut = useCallback(reason => {
     doSignOut(reason);
     setSession(null);
     if (reason === 'idle') setNotice('You were signed out after a period of inactivity.');
-    else if (reason === 'revoked') setNotice('Your admin access was changed. Please sign in again.');
+    else if (reason === 'revoked') setNotice('Your session ended or your admin access was changed. Please sign in again.');
   }, []);
 
-  // Access revoked while signed in (deactivated or deleted by a super admin).
-  useEffect(() => { if (session && db && !admin) signOut('revoked'); }, [session, db, admin, signOut]);
+  // Server ended the session (refresh token revoked/expired, account deactivated).
+  useEffect(() => onSessionExpired(() => signOut('revoked')), [signOut]);
 
-  // Idle timeout.
+  // Load data for a session restored from sessionStorage (page reload).
+  useEffect(() => {
+    if (!session?.accessToken) return;
+    syncFromServer().catch(err => { if (err?.status === 401) signOut('revoked'); });
+  }, [session?.accessToken, signOut]);
+
+  // Idle timeout (policy from the server).
   useEffect(() => {
     if (!session || !db) return;
     const limit = db.adminConfig.idleMinutes * 60e3;
@@ -44,11 +51,11 @@ export function AuthProvider({ children }) {
   }, [session, db, signOut]);
 
   const value = useMemo(() => ({
-    admin, notice,
-    can: perm => canDo(admin, perm),
+    admin, notice, session,
+    can: perm => !!admin?.permissions?.includes(perm),
     signIn: async (email, pass) => { const s = await doSignIn(email, pass); setNotice(null); setSession(s); },
     signOut
-  }), [admin, notice, signOut]);
+  }), [admin, notice, session, signOut]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

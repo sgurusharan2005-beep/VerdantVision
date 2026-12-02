@@ -2,32 +2,34 @@ import React from 'react';
 import { useDB, useMe, useRole } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { inr, initials } from '../data/store';
+import { api, setToken } from '../api/client';
 import {
   PinIcon,
   SwitchIcon,
   BellIcon,
   BookOpenIcon,
   HelpCircleIcon,
-  ShieldCheckIcon,
   LogoutIcon,
   SproutIcon,
 } from '../components/common/Icons';
 
 export default function Profile() {
-  const { db, setSession } = useDB();
+  const { db, setSession, signOut, refreshDB, backendStatus } = useDB();
   const me = useMe();
   const role = useRole();
   const { openSheet, showToast } = useUI();
 
-  const handleLogout = () => {
-    setSession({ userId: null, role: 'buyer' });
+  const handleLogout = async () => {
+    await signOut();
     showToast('Signed out of Verdant Vision', 'info');
   };
 
-  const handleResetData = () => {
-    if (!window.confirm('Reset all demo data back to default state? This will clear all custom orders, listings, and wallet edits.')) return;
+  const handleResetData = async () => {
+    if (!window.confirm('Clear cached browser state and reload fresh data from the server?')) return;
     localStorage.removeItem('verdant_vision_v1');
-    window.location.reload();
+    setToken('');
+    await refreshDB();
+    showToast('Local session & cache cleared', 'info');
   };
 
   const handleToggleRole = () => {
@@ -208,15 +210,6 @@ export default function Profile() {
           <span className="qc-pmenu-arrow">→</span>
         </button>
 
-        <a href="#/admin" className="qc-pmenu-item">
-          <div className="qc-pmenu-ic"><ShieldCheckIcon size={16} color="#15803D" /></div>
-          <div className="qc-pmenu-text">
-            <strong>Admin Console</strong>
-            <small>KPIs, verification queue & controls</small>
-          </div>
-          <span className="qc-pmenu-arrow">→</span>
-        </a>
-
         <button
           type="button"
           className="qc-pmenu-item"
@@ -224,8 +217,8 @@ export default function Profile() {
         >
           <div className="qc-pmenu-ic"><SwitchIcon size={16} color="#15803D" /></div>
           <div className="qc-pmenu-text">
-            <strong>Reset Demo Data</strong>
-            <small>Restore default Chennai growers and harvest</small>
+            <strong>Reset Local Session</strong>
+            <small>Clear cached browser data and refresh</small>
           </div>
           <span className="qc-pmenu-arrow">→</span>
         </button>
@@ -247,7 +240,7 @@ export default function Profile() {
       </nav>
 
       <div className="qc-profile-foot">
-        VERDANT VISION • HYPERLOCAL CHENNAI TERRACES
+        VERDANT VISION • HYPERLOCAL CHENNAI TERRACES • {backendStatus === 'connected' ? 'API LIVE' : backendStatus === 'connecting' ? 'CONNECTING…' : 'OFFLINE CACHE'}
       </div>
     </div>
   );

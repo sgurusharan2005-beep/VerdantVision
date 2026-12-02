@@ -3,6 +3,7 @@ import { useDB } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { inr } from '../data/store';
 import { CFG } from '../data/constants';
+import { api } from '../api/client';
 import SketchDraw from '../components/common/SketchDraw';
 import {
   ChartBarIcon,
@@ -14,7 +15,7 @@ import {
 } from '../components/common/Icons';
 
 export default function Admin() {
-  const { db, setDB } = useDB();
+  const { db, refreshDB } = useDB();
   const { showToast } = useUI();
 
   const [tab, setTab] = useState('kpis'); // 'kpis' | 'users' | 'deals' | 'settings'
@@ -32,32 +33,29 @@ export default function Admin() {
     .filter((d) => d.status === 'received')
     .reduce((sum, d) => sum + (d.commission || 0), 0);
 
-  const handleSaveSettings = (e) => {
+  const handleSaveSettings = async (e) => {
     e.preventDefault();
-    setDB({ ...db, settings });
-    showToast('Platform parameters updated successfully!', 'success');
+    try {
+      await api.updateSettings(settings);
+      await refreshDB();
+      showToast('Platform parameters updated successfully!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not update settings', 'error');
+    }
   };
 
-  const handleBroadcast = (e) => {
+  const handleBroadcast = async (e) => {
     e.preventDefault();
     if (!broadcastTitle.trim() || !broadcastBody.trim()) return;
-
-    const newNotif = {
-      id: 'notif_' + Date.now(),
-      title: broadcastTitle.trim(),
-      body: broadcastBody.trim(),
-      read: false,
-      at: Date.now(),
-    };
-
-    setDB({
-      ...db,
-      notifications: [newNotif, ...(db.notifications || [])],
-    });
-
-    setBroadcastTitle('');
-    setBroadcastBody('');
-    showToast('Broadcast notification sent to all users!', 'success');
+    try {
+      await api.sendBroadcast(broadcastTitle.trim(), broadcastBody.trim());
+      setBroadcastTitle('');
+      setBroadcastBody('');
+      await refreshDB();
+      showToast('Broadcast notification sent to all users!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not send broadcast', 'error');
+    }
   };
 
   return (

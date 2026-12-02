@@ -1,6 +1,5 @@
 /* Direct & segment messaging — in-app notifications with personalisation, outbox and audit. */
-import { run, fail, audit, getU, userRole } from './core';
-import { uid } from '../lib/format';
+import { call, fail } from './core';
 
 export const MAX_RECIPIENTS = 1000;
 export const fill = (text, u) => String(text || '')
@@ -19,34 +18,19 @@ export const TEMPLATES = {
   sellerDemand: { icon: '📈', title: 'Buyers near {area} are looking', body: 'Hi {name}, demand for leafy greens and herbs is high near you. List what you have this week to get more requests.' },
   sellerFix: { icon: '🩺', title: 'Let’s get you more deals, {name}', body: 'Your account needs a quick fix to keep receiving requests: keep your seller wallet above the minimum and listings in stock. Reply to us if you need help.' },
   sellerOnboard: { icon: '🧭', title: 'Finish your verification, {name}', body: 'Upload clear photos of your first harvest to get verified. It takes a minute and then buyers near {area} can find you.' },
+  topUp: { icon: '👛', title: 'Top up to keep ordering, {name}', body: 'Your wallet is below the amount needed to send a deal request. Add ₹50 and grab this week’s fresh harvest near {area}.' },
   custom: { icon: '📣', title: '', body: '' }
 };
 
 /**
- * Send one personalised in-app message to each recipient.
- * The outbox (db.messages) keeps who/what/when for follow-up; recipients get a notification.
+ * Send one personalised in-app message to each recipient (POST /v1/admin/messages).
+ * The server fills {name}/{area} per recipient, skips suspended accounts, keeps the outbox and audits.
  */
 export function sendMessage(actor, { userIds, title, body, icon = '📣', audience = 'Selected users', template = 'custom' }) {
-  return run(actor, 'customers.message', db => {
-    const ids = [...new Set(userIds || [])];
-    if (!ids.length) fail('Pick at least one recipient.');
-    if (ids.length > MAX_RECIPIENTS) fail(`At most ${MAX_RECIPIENTS} recipients per message.`);
-    if (String(title || '').trim().length < 3) fail('Add a title (at least 3 characters).');
-    if (String(body || '').trim().length < 10) fail('Write a message (at least 10 characters).');
-    const at = Date.now();
-    let delivered = 0;
-    ids.forEach(id => {
-      const u = getU(db, id);
-      if (!u || u.status === 'blocked') return;
-      db.notifications.unshift({ id: uid('n'), userId: u.id, role: userRole(u), icon, title: fill(title, u).trim(), body: fill(body, u).trim(), link: null, at, read: false, fromAdmin: true });
-      delivered++;
-    });
-    if (!delivered) fail('None of the recipients can receive messages (suspended or removed).');
-    if (db.notifications.length > 5000) db.notifications.length = 5000;
-    const msg = { id: uid('m'), at, by: actor.email, title: title.trim(), body: body.trim(), icon, audience, template, userIds: ids, delivered };
-    db.messages.unshift(msg);
-    if (db.messages.length > 500) db.messages.length = 500;
-    audit(db, actor, 'Message sent', `“${title.trim()}” to ${delivered} user(s) · ${audience}`, ids.length === 1 ? { type: 'user', id: ids[0] } : null);
-    return delivered;
-  });
+  const ids = [...new Set(userIds || [])];
+  if (!ids.length) fail('Pick at least one recipient.');
+  if (ids.length > MAX_RECIPIENTS) fail(`At most ${MAX_RECIPIENTS} recipients per message.`);
+  if (String(title || '').trim().length < 3) fail('Add a title (at least 3 characters).');
+  if (String(body || '').trim().length < 10) fail('Write a message (at least 10 characters).');
+  return call(actor, 'customers.message', async api => (await api.post('/v1/admin/messages', { userIds: ids, title: title.trim(), body: body.trim(), icon, audience, template })).delivered);
 }

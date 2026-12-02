@@ -2,63 +2,89 @@ import React, { useState } from 'react';
 import { useDB } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { initials } from '../../data/store';
+import { api, setToken } from '../../api/client';
 import { LightningIcon, AlertCircleIcon, InfoIcon } from '../common/Icons';
 
 export default function Login({ onDone }) {
-  const { db, setSession } = useDB();
+  const { db, setSession, refreshDB } = useDB();
   const { closeSheet, openSheet, showToast } = useUI();
 
   const [mobile, setMobile] = useState('');
   const [step, setStep] = useState(1);
   const [demoOtp, setDemoOtp] = useState('1234');
   const [enteredOtp, setEnteredOtp] = useState('');
-  const [targetUser, setTargetUser] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   const demoUsers = db.users.filter((u) => u.demo).slice(0, 5);
 
-  const handleQuickLogin = (user) => {
-    setSession({
-      userId: user.id,
-      role: user.roles.seller ? 'seller' : 'buyer',
-    });
-    showToast(`Signed in as ${user.name} (${user.roles.seller ? 'Seller' : 'Buyer'})`, 'success');
-    if (onDone) onDone();
-    closeSheet();
+  const handleQuickLogin = async (user) => {
+    setBusy(true);
+    setErr('');
+    try {
+      const res = await api.demoLogin(user.id);
+      setToken(res.session.accessToken);
+      setSession({
+        userId: res.user.id,
+        role: res.user.roles.seller ? 'seller' : 'buyer',
+      });
+      await refreshDB();
+      showToast(`Signed in as ${res.user.name} (${res.user.roles.seller ? 'Seller' : 'Buyer'})`, 'success');
+      if (onDone) onDone();
+      closeSheet();
+    } catch (e) {
+      setErr(e.message || 'Sign in failed');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleSendOtp = (e) => {
+  const handleSendOtp = async (e) => {
     e.preventDefault();
     const clean = mobile.trim().replace(/\D/g, '');
     if (clean.length !== 10) {
       setErr('Enter a valid 10-digit mobile number');
       return;
     }
-    const found = db.users.find((u) => u.mobile === clean);
-    if (!found) {
-      setErr('No account found with this number. Please register.');
-      return;
-    }
-    setTargetUser(found);
-    const code = Math.floor(1000 + Math.random() * 9000).toString();
-    setDemoOtp(code);
+    setBusy(true);
     setErr('');
-    setStep(2);
+    try {
+      const res = await api.sendOtp(clean);
+      setDemoOtp(res.devCode || '1234');
+      setStep(2);
+    } catch (e2) {
+      setErr(e2.message || 'Could not send OTP');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleVerifyOtp = (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (enteredOtp !== demoOtp && enteredOtp !== '1234') {
-      setErr(`Invalid code. Demo OTP is ${demoOtp}`);
-      return;
+    setBusy(true);
+    setErr('');
+    try {
+      const clean = mobile.trim().replace(/\D/g, '');
+      const res = await api.verifyOtp(clean, enteredOtp.trim());
+      if (res.status === 'needs_registration') {
+        setErr('No account found with this number. Please create an account.');
+        setBusy(false);
+        return;
+      }
+      setToken(res.session.accessToken);
+      setSession({
+        userId: res.user.id,
+        role: res.user.roles.seller ? 'seller' : 'buyer',
+      });
+      await refreshDB();
+      showToast(`Welcome back, ${res.user.name}!`, 'success');
+      if (onDone) onDone();
+      closeSheet();
+    } catch (e2) {
+      setErr(e2.message || `Invalid code. Demo OTP is ${demoOtp}`);
+    } finally {
+      setBusy(false);
     }
-    setSession({
-      userId: targetUser.id,
-      role: targetUser.roles.seller ? 'seller' : 'buyer',
-    });
-    showToast(`Welcome back, ${targetUser.name}!`, 'success');
-    if (onDone) onDone();
-    closeSheet();
   };
 
   return (

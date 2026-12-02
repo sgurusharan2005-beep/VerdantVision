@@ -1,11 +1,13 @@
 import React from 'react';
-import { useDB } from '../../context/DBContext';
+import { useDB, useMe } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { ago } from '../../data/store';
+import { api } from '../../api/client';
 import { BellIcon, SproutIcon } from '../common/Icons';
 
 export default function Notifications() {
-  const { db, setDB } = useDB();
+  const { db, setDB, refreshDB } = useDB();
+  const me = useMe();
   const { closeSheet } = useUI();
 
   const notifications = db.notifications || [
@@ -13,9 +15,15 @@ export default function Notifications() {
     { id: 'n2', title: 'Terrace Weather Alert', body: 'Afternoon coastal sun expected in Adyar. Keep shade nets ready.', read: false, at: Date.now() - 7200e3 },
   ];
 
-  const handleMarkAllRead = () => {
+  const handleMarkAllRead = async () => {
     const updated = notifications.map((n) => ({ ...n, read: true }));
     setDB({ ...db, notifications: updated });
+    if (me) {
+      try {
+        await api.markNotificationsRead();
+        await refreshDB();
+      } catch { /* ignore */ }
+    }
   };
 
   return (

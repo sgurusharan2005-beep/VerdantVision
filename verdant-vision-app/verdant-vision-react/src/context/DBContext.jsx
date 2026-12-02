@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback, useState, useMemo } from 'react';
 import { loadDB, saveDB } from '../data/store';
+import { CFG } from '../data/constants';
+import { api, getToken, setToken } from '../api/client';
 
 const DBContext = createContext(null);
 
@@ -18,6 +20,27 @@ function reducer(state, action) {
           },
         },
       };
+    case 'HYDRATE': {
+      const prevSession = state.db?.session || {};
+      const me = action.data.me;
+      const role = me
+        ? (prevSession.role && me.roles?.[prevSession.role]
+          ? prevSession.role
+          : (me.roles?.buyer ? 'buyer' : 'seller'))
+        : 'buyer';
+      return {
+        ...state,
+        db: {
+          ...state.db,
+          ...action.data,
+          session: {
+            ...prevSession,
+            userId: me?.id || null,
+            role,
+          },
+        },
+      };
+    }
     default:
       return state;
   }
@@ -27,6 +50,7 @@ export function DBProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, null, () => ({
     db: loadDB(),
   }));
+  const [backendStatus, setBackendStatus] = useState('connecting');
 
   useEffect(() => {
     if (state.db) {
@@ -34,11 +58,52 @@ export function DBProvider({ children }) {
     }
   }, [state.db]);
 
+  const refreshDB = useCallback(async () => {
+    try {
+      const data = await api.bootstrap();
+      dispatch({ type: 'HYDRATE', data });
+      setBackendStatus('connected');
+      return data;
+    } catch {
+      setBackendStatus('offline');
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshDB();
+  }, [refreshDB]);
+
   const setDB = (db) => dispatch({ type: 'SET_DB', db });
   const setSession = (session) => dispatch({ type: 'SET_SESSION', session });
 
+  const syncCart = useCallback(async (items) => {
+    const key = state.db?.session?.userId || 'guest';
+    dispatch({
+      type: 'SET_DB',
+      db: {
+        ...state.db,
+        carts: {
+          ...(state.db?.carts || {}),
+          [key]: items,
+        },
+      },
+    });
+    if (getToken() && state.db?.session?.userId) {
+      try {
+        await api.saveCart(items);
+      } catch { /* ignore if offline */ }
+    }
+  }, [state.db]);
+
+  const signOut = useCallback(async () => {
+    setToken('');
+    dispatch({ type: 'SET_SESSION', session: { userId: null, role: 'buyer' } });
+    await refreshDB();
+  }, [refreshDB]);
+
   return (
-    <DBContext.Provider value={{ db: state.db, setDB, setSession }}>
+    <DBContext.Provider value={{ db: state.db, setDB, setSession, refreshDB, syncCart, signOut, backendStatus }}>
       {children}
     </DBContext.Provider>
   );
@@ -61,6 +126,15 @@ export function useMe() {
 export function useRole() {
   const { db } = useDB();
   return db?.session?.role || 'buyer';
+}
+
+export function useSettings() {
+  const { db } = useDB();
+  return useMemo(() => {
+    const merged = { ...CFG, ...(db?.settings || {}) };
+    const cancelHours = Number(merged.CANCEL_HOURS) || CFG.CANCEL_HOURS;
+    return { ...merged, CANCEL_HOURS: cancelHours, CANCEL_WINDOW: cancelHours * 3600e3 };
+  }, [db?.settings]);
 }
 
 export function useCart() {

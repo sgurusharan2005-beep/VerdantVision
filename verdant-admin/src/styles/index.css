@@ -477,16 +477,6 @@ body { transition: background-color .2s, color .2s; }
 .mini-kpis div { background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 10px; }
 .mini-kpis small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
 .mini-kpis b { font-size: 17px; font-variant-numeric: tabular-nums; }
-.amap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-2); }
-.amap svg { display: block; width: 100%; height: auto; }
-.amap-pt { cursor: pointer; outline: none; }
-.amap-pt circle { transition: fill-opacity .2s; }
-.amap-pt:hover circle:nth-child(2), .amap-pt:focus-visible circle:nth-child(2) { fill-opacity: 1; }
-.amap-lbl { font: 600 10.5px var(--font); fill: var(--ink-2); paint-order: stroke; stroke: var(--land); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
-.amap-pt.on .amap-lbl { fill: var(--ink); font-weight: 800; }
-.amap-sea { font: italic 600 12px var(--display); fill: var(--coast); letter-spacing: .08em; }
-.amap-tip { position: absolute; transform: translate(-50%, calc(-100% - 18px)); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; box-shadow: var(--shadow); font-size: 12px; display: grid; gap: 2px; pointer-events: none; white-space: nowrap; z-index: 2; }
-.amap-tip span { color: var(--muted); } .amap-tip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 12.5px; color: var(--ink-2); }
 .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .map-legend i { width: 10px; height: 10px; border-radius: 50%; }
@@ -538,3 +528,142 @@ body { transition: background-color .2s, color .2s; }
   .card-head { flex-wrap: wrap; }
   .top-tools .icon-btn { width: 34px; }
 }
+
+/* =====================================================================
+   v3 — risk center, automations, market intelligence
+   ===================================================================== */
+/* risk */
+.case-list { list-style: none; display: grid; gap: 10px; }
+.case { padding: 14px 16px; border-left: 4px solid var(--line); }
+.case-high { border-left-color: var(--danger); } .case-medium { border-left-color: var(--warn-ink); } .case-low { border-left-color: var(--info); }
+.case-head { display: flex; gap: 14px; align-items: center; }
+.case-name { font-weight: 800; font-size: 15px; color: var(--ink); }
+.chev-rot { display: inline-block; transition: transform .15s; font-size: 14px; } .chev-rot.on { transform: rotate(180deg); }
+.case-body { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 10px; }
+.evidence { list-style: none; display: grid; gap: 10px; counter-reset: ev; }
+.evidence li { padding-left: 28px; position: relative; display: grid; gap: 5px; }
+.evidence li::before { counter-increment: ev; content: counter(ev); position: absolute; left: 0; top: 1px; width: 19px; height: 19px; border-radius: 50%; background: var(--muted-bg); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.evidence p { font-size: 13px; color: var(--ink-2); }
+.case-actions { padding-top: 4px; }
+.sig-lib { list-style: none; display: grid; gap: 12px; }
+.sig-lib b { font-size: 13px; } .sig-lib small { color: var(--muted); font-size: 12px; display: block; margin-top: 2px; }
+
+/* switch */
+.switch { width: 42px; height: 24px; border-radius: 12px; background: var(--line-strong); position: relative; flex: none; transition: background .15s; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .15s; }
+.switch.on { background: var(--fresh); } .switch.on i { transform: translateX(18px); }
+.switch:disabled { opacity: .5; cursor: not-allowed; }
+
+/* automations */
+.auto { padding: 0; overflow: hidden; transition: border-color .15s; }
+.auto.on { border-color: color-mix(in oklab, var(--fresh) 45%, var(--line)); }
+.auto-head { display: flex; gap: 14px; align-items: center; padding: 14px 16px; }
+.auto-ic { font-size: 22px; width: 42px; height: 42px; border-radius: 12px; background: var(--muted-bg); display: grid; place-items: center; flex: none; }
+.auto.on .auto-ic { background: var(--mint); }
+.auto-name { font-size: 15px; }
+.auto-flow { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.auto-flow small { display: block; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.auto-arrow { color: var(--muted); font-size: 18px; }
+.auto-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: var(--surface-2); border-top: 1px solid var(--line-2); }
+.dry-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+.dry-list { max-height: 340px; overflow-y: auto; }
+.notif.static { box-shadow: var(--shadow); border: 1px solid var(--line); animation: none; }
+
+/* market */
+.dash { width: 16px !important; height: 0 !important; border-top: 2px dashed; border-radius: 0 !important; }
+.out-list { list-style: none; display: grid; }
+.out-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; }
+.out-list li:last-child { border-bottom: 0; }
+.pstrip { position: relative; display: block; width: 180px; height: 18px; }
+.pstrip::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 2px; background: var(--line-2); border-radius: 1px; }
+.pstrip-t { position: absolute; top: 6px; height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--heat) 30%, var(--paper)); min-width: 2px; }
+.pstrip-m { position: absolute; top: 2px; width: 2px; height: 14px; background: var(--ink); transform: translateX(-1px); border-radius: 1px; }
+.pstrip-d { position: absolute; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--heat); transform: translateX(-4px); box-shadow: 0 0 0 2px var(--paper); }
+.pstrip-d.high { background: var(--danger); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px color-mix(in oklab, var(--danger) 35%, transparent); }
+.pstrip-d.low { background: var(--warn-ink); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px color-mix(in oklab, var(--warn-ink) 35%, transparent); }
+
+@media (max-width: 900px) {
+  .dry-grid { grid-template-columns: minmax(0, 1fr); }
+  .case-head { flex-wrap: wrap; }
+  .pstrip { width: 140px; }
+}
+
+/* ---------- Leaflet map (components/map/MapView.jsx) ---------- */
+.lmap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-2); background: var(--land); isolation: isolate; }
+.lmap-canvas { position: absolute; inset: 0; background: var(--land); font: 12px var(--font); }
+.lmap .leaflet-control-zoom { border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 10px; overflow: hidden; }
+.lmap .leaflet-control-zoom a { background: var(--paper); color: var(--ink); border-color: var(--line); }
+.lmap .leaflet-control-zoom a:hover { background: var(--line-2); }
+.lmap .leaflet-control-attribution { background: color-mix(in srgb, var(--paper) 80%, transparent); color: var(--muted); font-size: 10px; }
+.lmap .leaflet-control-attribution a { color: var(--ink-2); }
+.lmap-reset { position: absolute; top: 10px; right: 10px; z-index: 500; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font: 600 12px var(--font); box-shadow: var(--shadow); cursor: pointer; }
+.lmap-reset:hover { background: var(--line-2); }
+.lmap-hint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 500; background: color-mix(in srgb, var(--paper) 88%, transparent); color: var(--muted); font-size: 11px; padding: 3px 9px; border-radius: 99px; pointer-events: none; white-space: nowrap; }
+.lmap-offline { position: absolute; inset: auto 10px 34px 10px; z-index: 500; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--muted); }
+.lmap .tiles-soft { filter: saturate(.45) contrast(.92) brightness(1.04); }
+.lmap .tiles-dim { filter: invert(1) hue-rotate(180deg) saturate(.35) brightness(.78) contrast(.9); }
+.lmap .map-mk { cursor: pointer; transition: fill-opacity .15s; }
+.lmap .map-mk:hover, .lmap .map-mk:focus-visible { fill-opacity: 1; }
+.lmap .map-mk:focus-visible { outline: none; stroke: var(--ink); stroke-width: 3; }
+.map-lbl { pointer-events: none; }
+.map-lbl span { display: block; transform: translateX(-50%); width: max-content; font: 600 10.5px var(--font); color: var(--ink-2); text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 2px var(--paper); }
+.map-lbl.on span { color: var(--ink); font-weight: 800; }
+.leaflet-tooltip.map-tip { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; box-shadow: var(--shadow); font: 12px var(--font); display: grid; gap: 2px; white-space: nowrap; }
+.leaflet-tooltip.map-tip::before { border-top-color: var(--line); }
+.map-tip span { color: var(--muted); }
+.map-tip-rec i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+.loc-map-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.loc-map-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+/* Beat leaflet.css (loaded after this file) so controls follow the theme. */
+.lmap .leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--paper) 85%, transparent); color: var(--muted); }
+.lmap .leaflet-container .leaflet-control-attribution a, .lmap .leaflet-container a.leaflet-control-zoom-in, .lmap .leaflet-container a.leaflet-control-zoom-out { color: var(--ink-2); }
+.lmap .leaflet-bar a, .lmap .leaflet-bar a:hover { background-color: var(--paper); color: var(--ink); border-bottom-color: var(--line); }
+.lmap .leaflet-bar a:hover { background-color: var(--line-2); }
+.lmap .leaflet-container { background: var(--land); font-family: var(--font); }
+
+/* =====================================================================
+   v4 — power tools: saved views, keyboard triage, bulk queue, custom RBAC
+   ===================================================================== */
+/* saved table views */
+.saved-views { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.sv-label { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.sv-list { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sv-pill { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); overflow: hidden; }
+.sv-pill.on { border-color: var(--fresh); background: var(--mint); }
+.sv-go { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.sv-pill.on .sv-go { color: var(--ink); font-weight: 700; }
+.sv-dot { font-size: 8px; color: var(--fresh); }
+.sv-x { width: 22px; height: 28px; display: grid; place-items: center; color: var(--muted); font-size: 14px; border-left: 1px solid var(--line-2); }
+.sv-x:hover { background: var(--danger-bg); color: var(--danger); }
+.sv-add { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--line-strong); font-size: 12px; font-weight: 700; color: var(--leaf-2); }
+.sv-add:hover { background: var(--surface-2); border-style: solid; }
+.sv-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; margin-top: 4px; }
+.sv-check input { width: 16px; height: 16px; accent-color: var(--leaf); }
+
+/* keyboard triage bar & active table cursor */
+.triage-hint { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 7px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.triage-hint b { color: var(--ink-2); }
+.triage-hint span { display: inline-flex; align-items: center; gap: 4px; }
+.tbl tr.is-active-row td:first-child { box-shadow: inset 3px 0 0 var(--fresh); }
+.tbl tr.is-active-row { background: color-mix(in oklab, var(--mint) 48%, var(--paper)); }
+.bulkbar .input { background: var(--paper); color: var(--ink); height: 31px; }
+
+/* verification queue multi-select */
+.queue li { display: flex; align-items: center; border-bottom: 1px solid var(--line-2); }
+.queue li.on { background: var(--mint); box-shadow: inset 3px 0 0 var(--fresh); }
+.queue li .queue-chk { margin: 0 2px 0 12px; width: 16px; height: 16px; accent-color: var(--leaf); flex: none; cursor: pointer; }
+.queue li button { border-bottom: 0; flex: 1; min-width: 0; }
+.queue li button.on { background: transparent; box-shadow: none; }
+.checklist legend.row-between { width: 100%; }
+
+/* custom RBAC matrix & overrides */
+.rbac-tbl th.rbac-col { text-align: center; min-width: 110px; }
+.rbac-del { margin-left: 5px; color: var(--danger); font-weight: 800; font-size: 14px; }
+.rbac-group-row td { background: var(--surface-2); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 7px 12px; }
+.rbac-cell { text-align: center; }
+.rbac-cell.dirty { background: var(--warn-bg); }
+.rbac-cell input { width: 17px; height: 17px; accent-color: var(--leaf); cursor: pointer; }
+.rbac-group h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 6px; }
+.rbac-ov-list { list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.rbac-ov-list li { padding: 10px 12px; border-bottom: 1px solid var(--line-2); }
+.rbac-ov-list li:last-child { border-bottom: 0; }

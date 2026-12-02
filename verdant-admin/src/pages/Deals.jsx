@@ -5,6 +5,7 @@ import { userOf, dealPlatformEarn, isStale } from '../data/selectors';
 import { inr, matches, shortId, ago } from '../lib/format';
 import { exportCSV } from '../lib/files';
 import { PageHead, Card, DataTable, SearchBox, FilterChips, Button, DealStatus, ProductThumb, DateCell, Chip } from '../components/ui';
+import SavedViews from '../components/SavedViews';
 
 export default function Deals() {
   const db = useDB();
@@ -12,6 +13,12 @@ export default function Deals() {
   const [sp, setSp] = useSearchParams();
   const f = sp.get('f') || 'all', q = sp.get('q') || '';
   const set = (k, v) => { const n = new URLSearchParams(sp); v && v !== 'all' ? n.set(k, v) : n.delete(k); setSp(n, { replace: true }); };
+  const applyView = params => {
+    const n = new URLSearchParams();
+    if (params.f && params.f !== 'all') n.set('f', params.f);
+    if (params.q) n.set('q', params.q);
+    setSp(n, { replace: true });
+  };
 
   const FILTERS = {
     all: () => true, pending: d => d.status === 'pending', accepted: d => d.status === 'accepted', received: d => d.status === 'received',
@@ -30,6 +37,7 @@ export default function Deals() {
       <PageHead kicker="Transactions" title="Deals" sub={`Every request from ₹${db.settings.DEAL_FEE} initiation through to receipt and commission.`}>
         <Button icon="download" onClick={doExport}>Export CSV</Button>
       </PageHead>
+      <SavedViews page="deals" current={{ f, q }} onApply={applyView} />
       <div className="toolbar">
         <SearchBox value={q} onChange={v => set('q', v)} placeholder="Deal ID, product, buyer, seller…" />
         <FilterChips value={f} onChange={v => set('f', v)} options={[

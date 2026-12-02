@@ -30,7 +30,9 @@ export const DEFAULT_ADMIN_CONFIG = {
   idleMinutes: 30,         // auto sign-out after inactivity
   staleDealHours: 2,       // pending deal requests older than this are flagged
   verifySlaHours: 24,      // verification queue SLA
-  ticketSlaHours: 24       // support ticket first-response SLA
+  ticketSlaHours: 24,      // support ticket first-response SLA
+  quietHours: true,        // automations never message users 9 pm – 7 am
+  automationCap: 200       // max messages per automation per run
 };
 
 /* ---------- Roles & permissions (RBAC) ---------- */
@@ -40,6 +42,32 @@ export const ROLES = {
   finance: { label: 'Finance', desc: 'Wallets, adjustments, ledgers, reconciliation' },
   support: { label: 'Support', desc: 'Tickets, read-only users, deals and listings' }
 };
+export const PERMISSIONS = [
+  { key: 'dashboard.view', group: 'Overview', label: 'View dashboard', desc: 'Access KPIs, action queue, and marketplace snapshot' },
+  { key: 'verify.manage', group: 'Operations', label: 'Manage verifications', desc: 'Approve, request changes, reject, or switch auto/manual mode' },
+  { key: 'products.view', group: 'Operations', label: 'View products & reviews', desc: 'Inspect listings and buyer ratings' },
+  { key: 'products.manage', group: 'Operations', label: 'Moderate products', desc: 'Feature, unfeature, hide, or unhide listings' },
+  { key: 'deals.view', group: 'Operations', label: 'View deals', desc: 'Browse deal timelines, messages, and money breakdowns' },
+  { key: 'deals.flag', group: 'Operations', label: 'Flag deal disputes', desc: 'Open or comment on disputed deals' },
+  { key: 'deals.manage', group: 'Operations', label: 'Manage deals', desc: 'Resolve disputes or admin-cancel deals with refunds' },
+  { key: 'support.manage', group: 'Operations', label: 'Manage support tickets', desc: 'Assign, reply, bulk update, and resolve tickets' },
+  { key: 'users.view', group: 'Customers', label: 'View users & insights', desc: 'Inspect user profiles, Customer 360, segments, and cohorts' },
+  { key: 'users.suspend', group: 'Customers', label: 'Suspend & reinstate users', desc: 'Block or restore accounts (single or bulk)' },
+  { key: 'customers.message', group: 'Customers', label: 'Direct message users', desc: 'Send personalised in-app messages to users or segments' },
+  { key: 'reviews.moderate', group: 'Customers', label: 'Moderate reviews', desc: 'Hide, restore, or mark reviews as checked' },
+  { key: 'broadcasts.manage', group: 'Customers', label: 'Send broadcasts', desc: 'Send marketplace-wide announcements' },
+  { key: 'risk.view', group: 'Trust & automation', label: 'View risk center', desc: 'Inspect fraud/abuse signals and risk scores' },
+  { key: 'risk.manage', group: 'Trust & automation', label: 'Act on risk cases', desc: 'Clear, watch, or escalate risk cases' },
+  { key: 'automations.manage', group: 'Trust & automation', label: 'Manage automations', desc: 'Create, toggle, edit, and run automated lifecycle rules' },
+  { key: 'finance.view', group: 'Money & insight', label: 'View finance & ledger', desc: 'Access revenue ledger, wallet balances, and integrity checks' },
+  { key: 'wallet.request', group: 'Money & insight', label: 'Request wallet adjustments', desc: 'Raise credit/debit adjustment requests' },
+  { key: 'wallet.approve', group: 'Money & insight', label: 'Approve wallet adjustments', desc: 'Approve or reject maker–checker wallet adjustments' },
+  { key: 'analytics.view', group: 'Money & insight', label: 'View analytics, areas & market', desc: 'Access Reports, Areas & demand map, and Market intelligence' },
+  { key: 'audit.view', group: 'Governance', label: 'View audit log', desc: 'Inspect append-only admin action trail' },
+  { key: 'settings.rules', group: 'Governance', label: 'Edit rules & policies', desc: 'Change marketplace fees, commission, and SLAs' },
+  { key: 'team.manage', group: 'Governance', label: 'Manage team & RBAC', desc: 'Add/deactivate admins, edit roles, and configure permissions' },
+  { key: 'data.manage', group: 'Governance', label: 'Backup & restore data', desc: 'Download or restore JSON marketplace backups' }
+];
 const P = {
   'dashboard.view': ['super_admin', 'operations', 'finance', 'support'],
   'verify.manage': ['super_admin', 'operations'],
@@ -61,9 +89,45 @@ const P = {
   'team.manage': ['super_admin'],
   'data.manage': ['super_admin'],
   'customers.message': ['super_admin', 'operations', 'support'],
-  'reviews.moderate': ['super_admin', 'operations', 'support']
+  'reviews.moderate': ['super_admin', 'operations', 'support'],
+  'risk.view': ['super_admin', 'operations', 'finance'],
+  'risk.manage': ['super_admin', 'operations'],
+  'automations.manage': ['super_admin', 'operations']
 };
-export const can = (admin, perm) => !!admin && admin.active !== false && (P[perm] || []).includes(admin.role);
+export const DEFAULT_RBAC = {
+  roles: Object.fromEntries(Object.entries(ROLES).map(([key, meta]) => [
+    key,
+    { ...meta, builtIn: true, perms: PERMISSIONS.filter(p => (P[p.key] || []).includes(key)).map(p => p.key) }
+  ]))
+};
+export function getRoles(db) {
+  const out = {};
+  for (const [k, v] of Object.entries(DEFAULT_RBAC.roles)) out[k] = { ...v, perms: [...v.perms] };
+  const custom = db?.rbac?.roles || {};
+  for (const [k, v] of Object.entries(custom)) {
+    if (!v) continue;
+    out[k] = { label: v.label || k, desc: v.desc || '', builtIn: !!ROLES[k], perms: Array.isArray(v.perms) ? v.perms : (out[k]?.perms || []) };
+  }
+  out.super_admin = { ...DEFAULT_RBAC.roles.super_admin, builtIn: true, perms: PERMISSIONS.map(p => p.key) };
+  return out;
+}
+export function effectivePerms(admin, db) {
+  if (!admin || admin.active === false) return new Set();
+  if (admin.role === 'super_admin') return new Set(PERMISSIONS.map(p => p.key));
+  const roles = getRoles(db);
+  const base = roles[admin.role]?.perms || [];
+  const set = new Set(base);
+  (admin.permOverrides?.allow || []).forEach(p => set.add(p));
+  (admin.permOverrides?.deny || []).forEach(p => set.delete(p));
+  return set;
+}
+export const can = (admin, perm, db) => {
+  if (!admin || admin.active === false) return false;
+  if (Array.isArray(admin.permissions)) return admin.permissions.includes(perm); // resolved by the server
+  if (admin.role === 'super_admin') return true;
+  if (db?.rbac || admin.permOverrides) return effectivePerms(admin, db).has(perm);
+  return (P[perm] || []).includes(admin.role);
+};
 
 /* Seed staff accounts so every role can be tried out in the demo (passwords upgraded to hashes on first sign-in). */
 export const DEMO_STAFF = [

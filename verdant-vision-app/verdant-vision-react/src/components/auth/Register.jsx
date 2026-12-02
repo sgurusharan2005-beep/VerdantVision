@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { useDB, useMe } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
-import { AREAS, CATALOG, CFG } from '../../data/constants';
-import { areaByName } from '../../data/store';
+import { AREAS, CATALOG } from '../../data/constants';
+import { api, setToken } from '../../api/client';
 import { CartIcon, SproutIcon, AlertCircleIcon, InfoIcon } from '../common/Icons';
 
 export default function Register({ initialRole = 'buyer', onDone }) {
-  const { db, setDB, setSession } = useDB();
+  const { setSession, refreshDB } = useDB();
   const me = useMe();
   const { closeSheet, showToast } = useUI();
 
@@ -19,6 +19,7 @@ export default function Register({ initialRole = 'buyer', onDone }) {
   const [supply, setSupply] = useState([]); // [{ name, qty, unit }]
   const [demoOtp, setDemoOtp] = useState('7849');
   const [enteredOtp, setEnteredOtp] = useState('');
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   const handleAddSupply = (catItem) => {
@@ -36,91 +37,70 @@ export default function Register({ initialRole = 'buyer', onDone }) {
     );
   };
 
-  const handleSendOtp = (e) => {
+  const handleSendOtp = async (e) => {
     e.preventDefault();
     if (!name.trim()) { setErr('Name is required'); return; }
     if (!/^\d{10}$/.test(mobile.trim())) { setErr('Enter a valid 10-digit mobile number'); return; }
     if (!email.trim() || !email.includes('@')) { setErr('Enter a valid email address'); return; }
+    if (role === 'seller' && supply.length === 0) { setErr('Pick at least one produce item you can supply'); return; }
 
-    const code = Math.floor(1000 + Math.random() * 9000).toString();
-    setDemoOtp(code);
+    setBusy(true);
     setErr('');
-    setStep(2);
+    try {
+      const res = await api.sendOtp(mobile.trim());
+      setDemoOtp(res.devCode || '1234');
+      setStep(2);
+    } catch (e2) {
+      setErr(e2.message || 'Could not send OTP');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleVerifyOtp = (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (enteredOtp !== demoOtp && enteredOtp !== '1234') {
-      setErr(`Invalid code. Demo OTP is ${demoOtp}`);
-      return;
+    setBusy(true);
+    setErr('');
+    try {
+      if (me) {
+        if (enteredOtp !== demoOtp && enteredOtp !== '1234') {
+          setErr(`Invalid code. Demo OTP is ${demoOtp}`);
+          setBusy(false);
+          return;
+        }
+        await api.enableRole({ role, name: name.trim(), email: email.trim(), area, supply });
+        setSession({ role });
+        await refreshDB();
+        showToast(`Account updated! You are now set up as ${role}.`, 'success');
+      } else {
+        const ver = await api.verifyOtp(mobile.trim(), enteredOtp.trim());
+        if (ver.status === 'signed_in') {
+          setToken(ver.session.accessToken);
+          setSession({ userId: ver.user.id, role: ver.user.roles?.[role] ? role : (ver.user.roles?.buyer ? 'buyer' : 'seller') });
+          await refreshDB();
+          showToast(`Welcome back, ${ver.user.name}!`, 'success');
+        } else {
+          const reg = await api.registerUser({
+            registrationToken: ver.registrationToken,
+            name: name.trim(),
+            email: email.trim(),
+            area,
+            role,
+            supply
+          });
+          setToken(reg.session.accessToken);
+          setSession({ userId: reg.user.id, role });
+          await refreshDB();
+          showToast(`Welcome to Verdant Vision, ${reg.user.name}!`, 'success');
+        }
+      }
+      if (onDone) onDone();
+      closeSheet();
+    } catch (e2) {
+      setErr(e2.message || `Invalid code. Demo OTP is ${demoOtp}`);
+    } finally {
+      setBusy(false);
     }
-
-    const A = areaByName(area) || { lat: 13.0067, lng: 80.2025 };
-    const t = Date.now();
-
-    if (me) {
-      // User is upgrading / activating another role
-      const updatedUser = {
-        ...me,
-        name,
-        mobile,
-        email,
-        area,
-        lat: A.lat,
-        lng: A.lng,
-        roles: {
-          ...me.roles,
-          [role]: true,
-        },
-        supply: role === 'seller' ? supply : me.supply,
-        verification: role === 'seller' && me.verification === 'none' ? 'verified' : me.verification,
-        sellerWallet: role === 'seller' && me.sellerWallet === 0 ? 100 : me.sellerWallet,
-      };
-
-      const updatedUsers = db.users.map((u) => (u.id === me.id ? updatedUser : u));
-      setDB({ ...db, users: updatedUsers });
-      setSession({ role });
-      showToast(`Account updated! You are now set up as ${role}.`, 'success');
-    } else {
-      // New user
-      const newUserId = 'u_' + Math.random().toString(36).slice(2, 8);
-      const newUser = {
-        id: newUserId,
-        name,
-        mobile,
-        email,
-        area,
-        lat: A.lat,
-        lng: A.lng,
-        roles: {
-          buyer: role === 'buyer',
-          seller: role === 'seller',
-        },
-        buyerWallet: role === 'buyer' ? 150 : 0,
-        sellerWallet: role === 'seller' ? 200 : 0,
-        verification: role === 'seller' ? 'verified' : 'none',
-        supply: role === 'seller' ? supply : [],
-        rating: 5.0,
-        ratingCount: 1,
-        demo: false,
-        createdAt: t,
-        status: 'active',
-      };
-
-      setDB({
-        ...db,
-        users: [...db.users, newUser],
-        session: {
-          ...db.session,
-          userId: newUserId,
-          role,
-        },
-      });
-      showToast(`Welcome to Verdant Vision, ${name}!`, 'success');
-    }
-
-    if (onDone) onDone();
-    closeSheet();
   };
 
   return (

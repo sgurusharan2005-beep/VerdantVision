@@ -1,9 +1,8 @@
 import React, { useState, useRef, useLayoutEffect } from 'react';
 import gsap from 'gsap';
-import { useDB, useMe, useRole } from '../../context/DBContext';
+import { useDB, useMe, useRole, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr } from '../../data/store';
-import { CFG } from '../../data/constants';
 import {
   AppLogoIcon,
   SearchIcon,
@@ -30,6 +29,7 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
   const { db } = useDB();
   const me = useMe();
   const role = useRole();
+  const rules = useSettings();
   const { openSheet } = useUI();
 
   const [termIdx, setTermIdx] = useState(0);
@@ -40,7 +40,7 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
   const isBuyer = role === 'buyer';
   const showSearch = currentView !== 'profile';
   const walletBal = me ? (isBuyer ? me.buyerWallet : me.sellerWallet) : 0;
-  const minRequired = isBuyer ? CFG.BUYER_MIN : CFG.SELLER_MIN;
+  const minRequired = isBuyer ? rules.BUYER_MIN : rules.SELLER_MIN;
   const isLow = me && walletBal < minRequired;
 
   const currentArea = me?.area || db?.session?.guestArea || 'Guindy';

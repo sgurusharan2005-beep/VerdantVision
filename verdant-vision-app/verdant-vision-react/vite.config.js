@@ -6,9 +6,14 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   plugins: [react(), viteSingleFile()],
   server: {
-    port: 5174,
+    port: 5173, // admin portal uses 5174
     strictPort: true,
     host: true,
-    open: false
+    open: false,
+    proxy: {
+      '/v1': 'http://localhost:4000',
+      '/files': 'http://localhost:4000',
+      '/health': 'http://localhost:4000'
+    }
   }
 });

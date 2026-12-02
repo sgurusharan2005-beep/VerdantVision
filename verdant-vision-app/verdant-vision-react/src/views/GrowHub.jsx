@@ -4,6 +4,7 @@ import { useDB, useMe } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { TIPS } from '../data/constants';
 import { ago } from '../data/store';
+import { api } from '../api/client';
 import SketchDraw from '../components/common/SketchDraw';
 import {
   SunIcon,
@@ -16,7 +17,7 @@ import {
 } from '../components/common/Icons';
 
 export default function GrowHub() {
-  const { db, setDB } = useDB();
+  const { db, refreshDB } = useDB();
   const me = useMe();
   const { showToast } = useUI();
   const listRef = useRef(null);
@@ -96,55 +97,38 @@ export default function GrowHub() {
     return () => ctx.revert();
   }, [tab]);
 
-  const handleLikePost = (postId) => {
-    const updated = posts.map((p) => {
-      if (p.id === postId) {
-        return {
-          ...p,
-          likes: p.liked ? p.likes - 1 : p.likes + 1,
-          liked: !p.liked,
-        };
-      }
-      return p;
-    });
-    setDB({ ...db, posts: updated });
+  const handleLikePost = async (postId) => {
+    try {
+      await api.toggleLikePost(postId);
+      await refreshDB();
+    } catch (e) {
+      showToast(e.message || 'Could not like post', 'error');
+    }
   };
 
-  const handleCreatePost = (e) => {
+  const handleCreatePost = async (e) => {
     e.preventDefault();
     if (!newPostText.trim()) return;
-    const newPost = {
-      id: 'post_' + Math.random().toString(36).slice(2, 8),
-      author: me ? me.name : 'Urban Gardener',
-      area: me ? me.area : 'Chennai',
-      text: newPostText.trim(),
-      likes: 1,
-      liked: true,
-      at: Date.now(),
-    };
-    setDB({
-      ...db,
-      posts: [newPost, ...posts],
-    });
-    setNewPostText('');
-    showToast('Shared to terrace grower community!', 'success');
+    try {
+      await api.createPost(newPostText.trim());
+      setNewPostText('');
+      await refreshDB();
+      showToast('Shared to terrace grower community!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not publish post', 'error');
+    }
   };
 
-  const handleAddCrop = () => {
+  const handleAddCrop = async () => {
     const name = prompt('Crop name (e.g. Radish, Brinjal, Mint):');
     if (!name) return;
-    const newCrop = {
-      id: 'crop_' + Date.now(),
-      name: name.trim(),
-      sownAgo: 1,
-      daysToHarvest: 60,
-      stage: 'Seedling Germination',
-    };
-    setDB({
-      ...db,
-      crops: [...crops, newCrop],
-    });
-    showToast(`Added ${name} to your terrace tracker!`, 'success');
+    try {
+      await api.addCrop({ name: name.trim(), daysToHarvest: 60, stage: 'Seedling Germination' });
+      await refreshDB();
+      showToast(`Added ${name} to your terrace tracker!`, 'success');
+    } catch (e) {
+      showToast(e.message || 'Could not add crop', 'error');
+    }
   };
 
   return (
