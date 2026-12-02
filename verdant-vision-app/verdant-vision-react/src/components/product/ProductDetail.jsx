@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import gsap from 'gsap';
 import { useDB, useMe, useCart, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago, fmtDate, initials } from '../../data/store';
 import { SLOTS } from '../../data/constants';
-import { productGallery, photoLabel } from '../../data/productPhotos';
-import { ProduceGraphic, ShieldCheckIcon, StarIcon, ClockIcon, PinIcon, SproutIcon, CartIcon } from '../common/Icons';
+import { getProducePhoto, getCategoryPhoto } from '../../data/produceImages';
+import { ShieldCheckIcon, StarIcon, ClockIcon, PinIcon, SproutIcon, CartIcon } from '../common/Icons';
 
 export default function ProductDetail({ product: opened }) {
   const { db, syncCart } = useDB();
@@ -16,9 +17,147 @@ export default function ProductDetail({ product: opened }) {
   const { openSheet, closeSheet, showToast } = useUI();
 
   const [qty, setQty] = useState(1);
-  const gallery = productGallery(product);
-  const [slide, setSlide] = useState(0);
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [slideDir, setSlideDir] = useState(1);
+  const pauseAutoUntilRef = useRef(0);
+  const dragStartXRef = useRef(null);
+  const dragDeltaXRef = useRef(0);
+  const slideStageRef = useRef(null);
+  const rippleRef = useRef(null);
   const seller = db.users.find((u) => u.id === product.sellerId);
+
+  const slides = useMemo(() => {
+    const studioSrc = getProducePhoto(product.name, product.category);
+    const list = [{ type: 'studio', src: studioSrc, label: 'Studio View' }];
+    const uploaded = Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : Array.isArray(product.gallery) && product.gallery.length > 1
+        ? product.gallery.slice(1)
+        : [];
+    if (uploaded.length > 0) {
+      uploaded.forEach((imgUrl, idx) => {
+        if (imgUrl) {
+          list.push({ type: 'upload', src: imgUrl, label: `Terrace Photo ${idx + 1}` });
+        }
+      });
+    } else {
+      // Demo slides so buyers can always swipe with liquid transition
+      list.push({
+        type: 'closeup',
+        src: studioSrc,
+        label: 'Fresh Harvest Detail',
+      });
+      list.push({
+        type: 'origin',
+        src: getCategoryPhoto(product.category),
+        label: `Terrace Batch · ${seller?.area || 'Chennai'}`,
+      });
+    }
+    return list;
+  }, [product.name, product.category, product.images, product.gallery, seller?.area]);
+
+  // Reset to front view when product changes
+  useEffect(() => {
+    setSlideIdx(0);
+    setSlideDir(1);
+  }, [product.id]);
+
+  const goToSlide = useCallback(
+    (nextIndex, manual = false) => {
+      if (slides.length <= 1) return;
+      if (manual) {
+        pauseAutoUntilRef.current = Date.now() + 6000;
+      }
+      const wrapped = (nextIndex + slides.length) % slides.length;
+      if (wrapped === slideIdx) return;
+      const dir = nextIndex > slideIdx ? 1 : -1;
+      setSlideDir(dir);
+      setSlideIdx(wrapped);
+    },
+    [slides.length, slideIdx]
+  );
+
+  // Auto-swipe gently when multiple images exist
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    const timer = setInterval(() => {
+      if (Date.now() < pauseAutoUntilRef.current) return;
+      setSlideDir(1);
+      setSlideIdx((prev) => (prev + 1) % slides.length);
+    }, 3800);
+    return () => clearInterval(timer);
+  }, [slides.length]);
+
+  // Snappy liquid watery GSAP transition on slide change
+  useEffect(() => {
+    const stageEl = slideStageRef.current;
+    if (!stageEl) return;
+    gsap.killTweensOf(stageEl);
+    gsap.fromTo(
+      stageEl,
+      {
+        xPercent: slideDir * 24,
+        scaleX: 1.14,
+        scaleY: 0.88,
+        borderRadius: '34px',
+        opacity: 0.25,
+      },
+      {
+        xPercent: 0,
+        scaleX: 1,
+        scaleY: 1,
+        borderRadius: '14px',
+        opacity: 1,
+        duration: 0.56,
+        ease: 'elastic.out(0.9, 0.56)',
+        clearProps: 'transform,borderRadius',
+      }
+    );
+
+    if (rippleRef.current) {
+      gsap.killTweensOf(rippleRef.current);
+      gsap.fromTo(
+        rippleRef.current,
+        { scale: 0.35, opacity: 0.55 },
+        { scale: 2.2, opacity: 0, duration: 0.65, ease: 'power2.out' }
+      );
+    }
+  }, [slideIdx, slideDir]);
+
+  const handlePointerDown = (e) => {
+    if (slides.length <= 1) return;
+    dragStartXRef.current = e.clientX;
+    dragDeltaXRef.current = 0;
+  };
+
+  const handlePointerMove = (e) => {
+    if (dragStartXRef.current === null || !slideStageRef.current) return;
+    const dx = e.clientX - dragStartXRef.current;
+    dragDeltaXRef.current = dx;
+    const clamped = Math.max(-64, Math.min(64, dx * 0.45));
+    const stretch = 1 + Math.min(0.08, Math.abs(dx) / 700);
+    gsap.set(slideStageRef.current, { x: clamped, scaleX: stretch, scaleY: 1 / Math.sqrt(stretch) });
+  };
+
+  const handlePointerUp = () => {
+    if (dragStartXRef.current === null) return;
+    const dx = dragDeltaXRef.current;
+    dragStartXRef.current = null;
+    dragDeltaXRef.current = 0;
+    if (Math.abs(dx) > 30) {
+      goToSlide(dx < 0 ? slideIdx + 1 : slideIdx - 1, true);
+    } else if (slideStageRef.current) {
+      gsap.to(slideStageRef.current, {
+        x: 0,
+        scaleX: 1,
+        scaleY: 1,
+        duration: 0.4,
+        ease: 'elastic.out(1, 0.5)',
+      });
+    }
+  };
+
+  const currentSlide = slides[slideIdx] || slides[0];
   const cartKey = db.session.userId || 'guest';
   const inCart = cart.some((item) => item.productId === product.id);
 
@@ -81,75 +220,81 @@ export default function ProductDetail({ product: opened }) {
       </div>
 
       <div className="sheet-body">
-        {/* Photo or SVG Illustration Hero */}
+        {/* Swipeable Liquid-Transition Image Gallery */}
         <div
-          style={{
-            aspectRatio: '16/10',
-            background: 'linear-gradient(135deg, #F4FBF6 0%, #E8F5EC 100%)',
-            borderRadius: 'var(--r-lg)',
-            display: 'grid',
-            placeItems: 'center',
-            position: 'relative',
-            overflow: 'hidden',
-            marginBottom: '16px',
-            padding: '20px',
-          }}
+          className={`vv-gallery ${slides.length > 1 ? 'is-swipeable' : ''}`}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={handlePointerUp}
         >
-          {gallery[slide] ? (
-            <img
-              key={gallery[slide]}
-              src={gallery[slide]}
-              alt={`${product.name} — ${photoLabel(product, slide)}`}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-          ) : (
-            <div style={{ width: '130px', height: '130px' }}>
-              <ProduceGraphic name={product.name} category={product.category} />
-            </div>
-          )}
+          <div className="vv-gallery-ripple" ref={rippleRef} aria-hidden="true" />
 
-          <div style={{ position: 'absolute', bottom: '12px', left: '12px', display: 'flex', gap: '6px' }}>
-            {product.pesticideFree && (
-              <span className="badge badge-green" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <ShieldCheckIcon size={12} color="#FFFFFF" /> 100% Pesticide-Free
-              </span>
-            )}
-            <span className="badge badge-blue">✓ Verified {product.verifyId}</span>
+          <div className="vv-gallery-stage" ref={slideStageRef}>
+            <img
+              src={currentSlide.src}
+              alt={`${product.name} — ${currentSlide.label}`}
+              className={`vv-gallery-img is-${currentSlide.type}`}
+              draggable={false}
+            />
           </div>
-          {gallery.length > 1 && (
-            <span className="badge badge-outline" style={{ position: 'absolute', top: '12px', left: '12px', background: 'rgba(255,255,255,.92)' }}>
-              {photoLabel(product, slide)} · {slide + 1}/{gallery.length}
-            </span>
+
+          {slides.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="vv-gallery-arrow prev"
+                onClick={(e) => { e.stopPropagation(); goToSlide(slideIdx - 1, true); }}
+                aria-label="Previous image"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="vv-gallery-arrow next"
+                onClick={(e) => { e.stopPropagation(); goToSlide(slideIdx + 1, true); }}
+                aria-label="Next image"
+              >
+                ›
+              </button>
+
+              <div className="vv-gallery-dots">
+                {slides.map((s, idx) => (
+                  <button
+                    key={`${s.label}-${idx}`}
+                    type="button"
+                    className={`vv-gallery-dot ${idx === slideIdx ? 'active' : ''}`}
+                    onClick={(e) => { e.stopPropagation(); goToSlide(idx, true); }}
+                    aria-label={`View ${s.label}`}
+                  />
+                ))}
+              </div>
+            </>
           )}
         </div>
 
-        {/* Gallery: catalogue photo first, then the grower's own harvest photos */}
-        {gallery.length > 1 && (
-          <div role="tablist" aria-label="Product photos" style={{ display: 'flex', gap: '8px', margin: '-6px 0 16px', overflowX: 'auto' }}>
-            {gallery.map((src, i) => (
-              <button
-                key={src}
-                type="button"
-                role="tab"
-                aria-selected={i === slide}
-                aria-label={`${photoLabel(product, i)} ${i + 1}`}
-                onClick={() => setSlide(i)}
-                style={{
-                  flex: '0 0 64px', height: '64px', padding: 0, borderRadius: '10px', overflow: 'hidden', cursor: 'pointer',
-                  border: i === slide ? '2px solid var(--vv-green)' : '2px solid transparent', background: '#F4FBF6',
-                }}
-              >
-                <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              </button>
-            ))}
+        {/* Clean Metadata & Trust Stamps Bar Below Image */}
+        <div className="vv-gallery-meta-bar">
+          <div className="vv-gallery-stamps">
+            {product.pesticideFree && (
+              <span className="vv-pure-stamp">
+                <ShieldCheckIcon size={12} color="#14532D" /> 100% Pesticide-Free
+              </span>
+            )}
+            <span className="vv-verified-stamp">✓ Verified {product.verifyId}</span>
           </div>
-        )}
+          <span className="vv-gallery-caption">
+            {currentSlide.label}
+            {slides.length > 1 ? ` · ${slideIdx + 1}/${slides.length}` : ''}
+          </span>
+        </div>
 
         {/* Pricing & Stock */}
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
           <div>
-            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--ink)' }}>
-              {inr(product.price)} <small style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: '500' }}>/ {product.unit}</small>
+            <div className="vv-detail-price">
+              {inr(product.price)} <small style={{ fontSize: '13px', color: 'var(--muted)', fontWeight: '500', fontFamily: 'var(--font)' }}>/ {product.unit}</small>
             </div>
             <div style={{ fontSize: '12.5px', color: 'var(--muted)', marginTop: '2px' }}>
               Available Stock: <strong>{product.qty} {product.unit}</strong>

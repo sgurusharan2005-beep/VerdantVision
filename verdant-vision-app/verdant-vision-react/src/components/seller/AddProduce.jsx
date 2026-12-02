@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useDB, useMe, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
-import { CATALOG, METHODS, SLOTS, UNITS } from '../../data/constants';
+import { CATALOG, CATS, METHODS, SLOTS, UNITS } from '../../data/constants';
 import { inr, catalogFind, todayISO } from '../../data/store';
 import { api } from '../../api/client';
-import { getProducePhoto } from '../../data/produceImages';
+import { getCategoryPhoto, getProducePhoto } from '../../data/produceImages';
 import { CameraIcon, SearchIcon, CheckCircleIcon, SproutIcon, ProduceGraphic } from '../common/Icons';
 
 export default function AddProduce() {
@@ -16,6 +16,7 @@ export default function AddProduce() {
   const [step, setStep] = useState(1); // 1: details, 2: verifying, 3: price & slots, 4: done
 
   // Form state
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedCatalog, setSelectedCatalog] = useState(CATALOG[0]);
   const [customName, setCustomName] = useState(CATALOG[0].name);
   const [photos, setPhotos] = useState([]);
@@ -37,12 +38,26 @@ export default function AddProduce() {
     { title: 'Terrace Origin & Geotag Verification', done: false, running: false },
   ]);
 
+  const handleSelectCategory = (catKey) => {
+    setSelectedCategory(catKey);
+    if (catKey !== 'all' && selectedCatalog.cat !== catKey) {
+      const firstInCat = CATALOG.find((item) => item.cat === catKey);
+      if (firstInCat) {
+        handleSelectCatalog(firstInCat);
+      }
+    }
+  };
+
   const handleSelectCatalog = (cat) => {
     setSelectedCatalog(cat);
     setCustomName(cat.name);
     setPrice(cat.defaultPrice || 50);
     setUnit(cat.unit);
   };
+
+  const visibleCatalog = selectedCategory === 'all'
+    ? CATALOG
+    : CATALOG.filter((item) => item.cat === selectedCategory);
 
   const handlePhotoUpload = (e) => {
     const files = Array.from(e.target.files || []);
@@ -175,18 +190,45 @@ export default function AddProduce() {
       <div className="sheet-body">
         {step === 1 && (
           <form onSubmit={handleStartVerification}>
-            {/* Catalog item picker */}
+            {/* Category Picker with PNG thumbnails */}
+            <div style={{ marginBottom: '14px' }}>
+              <div className="lbl" style={{ marginBottom: '6px' }}>Select Category:</div>
+              <div className="vv-upload-cat-grid">
+                {CATS.map((catItem) => (
+                  <button
+                    key={catItem.id}
+                    type="button"
+                    className={`vv-upload-cat-card ${selectedCategory === catItem.key ? 'active' : ''}`}
+                    onClick={() => handleSelectCategory(catItem.key)}
+                  >
+                    <img
+                      src={getCategoryPhoto(catItem.key)}
+                      alt={catItem.name}
+                      className="vv-upload-cat-img"
+                    />
+                    <span>{catItem.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Catalog item picker with PNG thumbnails */}
             <div style={{ marginBottom: '14px' }}>
               <div className="lbl" style={{ marginBottom: '6px' }}>Select Produce Type:</div>
               <div className="chips" style={{ marginBottom: '8px' }}>
-                {CATALOG.map((c) => (
+                {visibleCatalog.map((c) => (
                   <button
                     key={c.name}
                     type="button"
-                    className={`chip ${selectedCatalog.name === c.name ? 'active' : ''}`}
+                    className={`chip vv-upload-prod-chip ${selectedCatalog.name === c.name ? 'active' : ''}`}
                     onClick={() => handleSelectCatalog(c)}
                   >
-                    {c.emoji} {c.name}
+                    <img
+                      src={getProducePhoto(c.name, c.cat)}
+                      alt={c.name}
+                      className="vv-upload-prod-thumb"
+                    />
+                    <span>{c.name}</span>
                   </button>
                 ))}
               </div>
@@ -203,12 +245,23 @@ export default function AddProduce() {
               />
             </div>
 
-            {/* Photos Upload */}
+            {/* Auto-fetched Studio Front View + Seller Harvest Photos Upload */}
+            <div className="vv-front-preview-box">
+              <img
+                src={getProducePhoto(customName || selectedCatalog.name, selectedCatalog.cat)}
+                alt="Auto front view"
+                className="vv-front-preview-img"
+              />
+              <div>
+                <div className="vv-front-preview-title">Front View Auto-Fetched</div>
+                <div className="vv-front-preview-sub">
+                  Our studio PNG represents the front card automatically. Your uploaded terrace photos below appear when buyers swipe inside the product page.
+                </div>
+              </div>
+            </div>
+
             <div style={{ marginBottom: '16px' }}>
-              <label className="lbl" style={{ marginBottom: '6px', display: 'block' }}>Harvest Photos (Up to 4)</label>
-              <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '0 0 8px' }}>
-                Buyers see the standard {selectedCatalog.name} photo first, then your photos as proof of your harvest.
-              </p>
+              <label className="lbl" style={{ marginBottom: '6px', display: 'block' }}>Your Terrace Photos (Swipe Gallery · Up to 4)</label>
               <div className="photo-grid">
                 <div className="photo" title="Standard catalogue photo (shown first)" style={{ opacity: 0.9 }}>
                   <img src={getProducePhoto(selectedCatalog.name, selectedCatalog.cat)} alt={`${selectedCatalog.name} catalogue`} />
