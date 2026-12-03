@@ -29,7 +29,7 @@ export async function requestOtp(mobile, purpose, ip) {
     await trx('otp_codes').insert({ mobile, purpose, codeHash: hashCode(mobile, purpose, code), expiresAt: new Date(Date.now() + config.OTP_TTL_SECONDS * 1000), ip });
   });
   await sendOtpSms(mobile, code);
-  return { expiresIn: config.OTP_TTL_SECONDS, resendIn: config.OTP_RESEND_SECONDS, ...(config.OTP_DEV_ECHO && !config.isProd ? { devCode: code } : {}) };
+  return { expiresIn: config.OTP_TTL_SECONDS, resendIn: config.OTP_RESEND_SECONDS, ...(config.OTP_DEV_ECHO && (!config.isProd || config.ALLOW_DEMO_IN_PRODUCTION) ? { devCode: code } : {}) };
 }
 
 /**
