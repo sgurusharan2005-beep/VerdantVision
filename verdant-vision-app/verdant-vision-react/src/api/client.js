@@ -60,6 +60,10 @@ async function request(path, { method = 'GET', body, headers = {} } = {}, retrie
   });
 
   if (res.status === 204) return null;
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    throw new Error(`API unavailable (${res.status})`);
+  }
   const json = await res.json().catch(() => ({}));
   // Sign-in responses carry a session: keep its refresh token (components store the access token).
   if (json?.data?.session?.refreshToken) store(REFRESH_KEY, json.data.session.refreshToken);

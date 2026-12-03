@@ -81,14 +81,15 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
       tabIndex={0}
       aria-label={`${product.name}, ${inr(product.price)} per ${product.unit}`}
     >
-      {/* Visual Product Box */}
+      {/* Visual Product Box — Front view always uses our studio produce PNG */}
       <div className="qc-img-box" ref={imgBoxRef}>
-        {productCover(product) ? (
-          <img src={productCover(product)} alt={product.name} loading="lazy" />
-        ) : (
-          <div className="qc-vector-wrap">
-            <ProduceGraphic name={product.name} category={product.category} />
-          </div>
+        <div className="qc-vector-wrap">
+          <ProduceGraphic name={product.name} category={product.category} />
+        </div>
+        {((product.images && product.images.length > 0) || (product.gallery && product.gallery.length > 1)) && (
+          <span className="qc-photo-count-pill" title="Seller photos inside">
+            +{product.images?.length || (product.gallery.length - 1)} photo{(product.images?.length || (product.gallery.length - 1)) > 1 ? 's' : ''}
+          </span>
         )}
 
         {/* Top Badges */}
