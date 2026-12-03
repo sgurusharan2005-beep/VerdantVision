@@ -18,20 +18,18 @@ export default function OtpIsland() {
       tl.fromTo(
         pillRef.current,
         {
-          y: -44,
-          scaleX: 0.34,
-          scaleY: 0.46,
+          y: -56,
+          scaleX: 0.76,
+          scaleY: 0.68,
           opacity: 0,
-          borderRadius: '999px',
         },
         {
           y: 0,
           scaleX: 1,
           scaleY: 1,
           opacity: 1,
-          borderRadius: '26px',
-          duration: 0.72,
-          ease: 'elastic.out(1.08, 0.56)',
+          duration: 0.62,
+          ease: 'elastic.out(0.95, 0.64)',
           clearProps: 'transform',
         }
       );
@@ -39,9 +37,9 @@ export default function OtpIsland() {
       if (contentRef.current) {
         tl.fromTo(
           contentRef.current.children,
-          { y: -6, opacity: 0 },
-          { y: 0, opacity: 1, stagger: 0.04, duration: 0.28, ease: 'power2.out', clearProps: 'transform,opacity' },
-          '-=0.45'
+          { y: -4, opacity: 0 },
+          { y: 0, opacity: 1, stagger: 0.035, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' },
+          '-=0.42'
         );
       }
 
@@ -133,7 +131,7 @@ export default function OtpIsland() {
             }}
             aria-label="Dismiss OTP"
           >
-            <CrossIcon size={12} color="#CBD5E1" />
+            <CrossIcon size={12} color="#475569" />
           </button>
         </div>
       </div>
