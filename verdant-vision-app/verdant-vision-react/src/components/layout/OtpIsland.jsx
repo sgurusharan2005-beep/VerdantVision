@@ -7,56 +7,103 @@ import { AppLogoIcon, CrossIcon } from '../common/Icons';
 export default function OtpIsland() {
   const { otpIsland, hideOtpIsland } = useUI();
   const pillRef = useRef(null);
-  const sheenRef = useRef(null);
-  const contentRef = useRef(null);
+  const innerRef = useRef(null);
 
   useLayoutEffect(() => {
     if (!otpIsland || !pillRef.current) return;
 
+    const pill = pillRef.current;
+    const inner = innerRef.current;
+
     const ctx = gsap.context(() => {
+      const digits = pill.querySelectorAll('.vv-otp-digit');
+      const rest = pill.querySelectorAll('.vv-otp-fade');
+
+      if (inner) gsap.set(inner, { opacity: 0 });
+      gsap.set(digits, { y: 10, scale: 0.7, opacity: 0 });
+      gsap.set(rest, { opacity: 0, y: 4 });
+
       const tl = gsap.timeline();
+
+      // 1. Teardrop stretches & detaches from the top bar
       tl.fromTo(
-        pillRef.current,
+        pill,
         {
-          y: -56,
-          scaleX: 0.76,
-          scaleY: 0.68,
+          y: -34,
+          width: 34,
+          height: 38,
+          scaleX: 0.78,
+          scaleY: 1.32,
+          borderRadius: '50% 50% 48% 48% / 36% 36% 64% 64%',
           opacity: 0,
         },
         {
+          y: 2,
+          width: 38,
+          height: 40,
+          scaleX: 0.86,
+          scaleY: 1.24,
+          opacity: 1,
+          duration: 0.22,
+          ease: 'power2.in',
+        }
+      )
+        // 2. Droplet lands & squashes on impact
+        .to(pill, {
+          y: 6,
+          scaleX: 1.24,
+          scaleY: 0.76,
+          borderRadius: '28px',
+          duration: 0.1,
+          ease: 'power2.out',
+        })
+        // 3. Droplet spreads horizontally to form the OTP card
+        .to(pill, {
           y: 0,
+          width: '100%',
+          height: 'auto',
           scaleX: 1,
           scaleY: 1,
-          opacity: 1,
-          duration: 0.62,
-          ease: 'elastic.out(0.95, 0.64)',
-          clearProps: 'transform',
-        }
-      );
-
-      if (contentRef.current) {
-        tl.fromTo(
-          contentRef.current.children,
-          { y: -4, opacity: 0 },
-          { y: 0, opacity: 1, stagger: 0.035, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' },
-          '-=0.42'
-        );
-      }
-
-      if (sheenRef.current) {
-        gsap.fromTo(
-          sheenRef.current,
-          { xPercent: -150, opacity: 0.35 },
+          borderRadius: '18px',
+          duration: 0.56,
+          ease: 'elastic.out(0.95, 0.66)',
+          clearProps: 'width,height,transform',
+        })
+        // 4. Content & OTP digits form inside the settled droplet
+        .to(
+          inner,
           {
-            xPercent: 380,
-            opacity: 0.85,
-            duration: 2.2,
-            repeat: -1,
-            repeatDelay: 1.2,
-            ease: 'sine.inOut',
-          }
+            opacity: 1,
+            duration: 0.16,
+            ease: 'power1.out',
+          },
+          '-=0.38'
+        )
+        .to(
+          rest,
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.22,
+            stagger: 0.03,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity',
+          },
+          '-=0.32'
+        )
+        .to(
+          digits,
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.34,
+            stagger: 0.055,
+            ease: 'back.out(2.1)',
+            clearProps: 'transform,opacity',
+          },
+          '-=0.28'
         );
-      }
     }, pillRef);
 
     return () => ctx.revert();
@@ -71,26 +118,43 @@ export default function OtpIsland() {
   }, [otpIsland?.key]);
 
   const dismissWithAnimation = (after) => {
-    if (!pillRef.current) {
+    const pill = pillRef.current;
+    const inner = innerRef.current;
+    if (!pill) {
       hideOtpIsland();
       if (after) after();
       return;
     }
-    gsap.to(pillRef.current, {
-      y: -36,
-      scaleX: 0.38,
-      scaleY: 0.5,
-      opacity: 0,
-      duration: 0.28,
-      ease: 'power2.in',
+
+    const tl = gsap.timeline({
       onComplete: () => {
         hideOtpIsland();
         if (after) after();
       },
     });
+
+    if (inner) {
+      tl.to(inner, { opacity: 0, duration: 0.12, ease: 'power1.in' });
+    }
+    tl.to(
+      pill,
+      {
+        width: 40,
+        height: 40,
+        borderRadius: '50%',
+        y: -36,
+        scaleY: 1.25,
+        opacity: 0,
+        duration: 0.26,
+        ease: 'power2.in',
+      },
+      '-=0.04'
+    );
   };
 
   if (!otpIsland) return null;
+
+  const digits = String(otpIsland.code || '').split('');
 
   const handleTapFill = () => {
     haptic('pop');
@@ -103,28 +167,33 @@ export default function OtpIsland() {
   return (
     <div className="vv-otp-island-wrap" role="status" aria-live="polite">
       <div className="vv-otp-island" ref={pillRef}>
-        <span className="vv-otp-island-sheen" ref={sheenRef} aria-hidden="true" />
-        <div className="vv-otp-island-inner" ref={contentRef}>
-          <span className="vv-otp-badge">
+        <div className="vv-otp-island-inner" ref={innerRef}>
+          <span className="vv-otp-badge vv-otp-fade">
             <AppLogoIcon size={18} />
           </span>
 
           <div className="vv-otp-meta">
-            <span className="vv-otp-label">DEMO OTP • +91 {otpIsland.mobile}</span>
-            <strong className="vv-otp-code">{otpIsland.code}</strong>
+            <span className="vv-otp-label vv-otp-fade">OTP • +91 {otpIsland.mobile}</span>
+            <div className="vv-otp-digits" aria-label={`OTP ${otpIsland.code}`}>
+              {digits.map((d, i) => (
+                <span key={i} className="vv-otp-digit">
+                  {d}
+                </span>
+              ))}
+            </div>
           </div>
 
           <button
             type="button"
-            className="vv-otp-fill-btn"
+            className="vv-otp-fill-btn vv-otp-fade"
             onClick={handleTapFill}
           >
-            Tap to Fill
+            Fill OTP
           </button>
 
           <button
             type="button"
-            className="vv-otp-close-btn"
+            className="vv-otp-close-btn vv-otp-fade"
             onClick={() => {
               haptic('tap');
               dismissWithAnimation();
