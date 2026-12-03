@@ -1,3 +1,18 @@
+/* Links into the customer app. The live URL lives in ONE place: <meta name="vv-app-url"> in
+   index.html (the hrefs also carry it, so links work even before/without JavaScript).
+   Each button says what the visitor wants (data-app-link = buy | sell | support | install); the app
+   reads ?intent= and opens the right screen, then removes it from the address bar. */
+(() => {
+  const configured = document.querySelector('meta[name="vv-app-url"]')?.content.trim();
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const base = configured || (local ? 'http://localhost:5173/' : '/app/');
+  document.querySelectorAll('[data-app-link]').forEach((a) => {
+    const url = new URL(base, location.href);
+    url.searchParams.set('intent', a.dataset.appLink);
+    a.href = url.toString();
+  });
+})();
+
 (() => {
   // 1. Generate fast-line quick speed streaks inside the hero stage
   const speedLayer = document.getElementById('speed-lines');

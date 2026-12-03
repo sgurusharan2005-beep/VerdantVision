@@ -18,10 +18,44 @@ import Profile from './views/Profile';
 import GrowHub from './views/GrowHub';
 
 export default function App() {
-  const { db, setSession } = useDB();
+  const { db, setSession, backendStatus } = useDB();
   const me = useMe();
   const role = useRole();
   const { openSheet, showToast } = useUI();
+
+  /* Arriving from the landing page: ?intent=buy | sell | support | install.
+     Handled once, after the first server load (so we know who is signed in),
+     then removed from the address bar so a refresh doesn't repeat it. */
+  const intentHandled = React.useRef(false);
+  useEffect(() => {
+    if (intentHandled.current || backendStatus === 'connecting') return;
+    const params = new URLSearchParams(window.location.search);
+    const intent = params.get('intent');
+    intentHandled.current = true;
+    if (!intent) return;
+    params.delete('intent');
+    const qs = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash || '#/home'}`);
+
+    if (intent === 'buy') {
+      if (me?.roles?.buyer) setSession({ role: 'buyer' });
+      window.location.hash = '#/home';
+    } else if (intent === 'sell') {
+      if (me?.roles?.seller) {
+        setSession({ role: 'seller' });
+        window.location.hash = '#/home';
+      } else {
+        // New visitor: grower sign-up. Signed-in buyer: add the seller role.
+        openSheet('REGISTER', { initialRole: 'seller' });
+      }
+    } else if (intent === 'support') {
+      openSheet('SUPPORT');
+    } else if (intent === 'install') {
+      showToast(/iphone|ipad/i.test(navigator.userAgent)
+        ? 'Install: tap Share → "Add to Home Screen"'
+        : 'Install: open your browser menu → "Install app" / "Add to Home screen"', 'info', 7000);
+    }
+  }, [backendStatus, me, setSession, openSheet, showToast]);
 
   // Live notifications: toast new ones while the app is open; a tapped push opens the list.
   useEffect(() => {
