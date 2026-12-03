@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { useDB, useMe, useRole, useCart } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
+import { haptic } from '../../utils/haptics';
 import {
   HomeIcon,
   CartIcon,
@@ -126,6 +127,7 @@ export default function BottomNav({ currentView, isSwitching = false, onSwitchRo
           href="#/home"
           ref={(el) => { tabRefs.current.home = el; }}
           className={`qc-dock-tab ${currentView === 'home' ? 'active' : ''}`}
+          onClick={() => haptic('selection')}
         >
           <div className="qc-dock-icon">
             <HomeIcon
@@ -142,6 +144,7 @@ export default function BottomNav({ currentView, isSwitching = false, onSwitchRo
             href="#/cart"
             ref={(el) => { tabRefs.current.cart = el; }}
             className={`qc-dock-tab ${currentView === 'cart' ? 'active' : ''}`}
+            onClick={() => haptic('selection')}
           >
             <div className="qc-dock-icon" data-cart-target="true">
               <CartIcon
@@ -158,6 +161,7 @@ export default function BottomNav({ currentView, isSwitching = false, onSwitchRo
             href="#/revenue"
             ref={(el) => { tabRefs.current.revenue = el; }}
             className={`qc-dock-tab ${currentView === 'revenue' ? 'active' : ''}`}
+            onClick={() => haptic('selection')}
           >
             <div className="qc-dock-icon">
               <RevenueIcon
@@ -175,6 +179,7 @@ export default function BottomNav({ currentView, isSwitching = false, onSwitchRo
           ref={(el) => { tabRefs.current.switch = el; }}
           className={`qc-dock-tab qc-dock-switch ${isSwitching ? 'active' : ''}`}
           onClick={(e) => {
+            haptic('liquid');
             const iconEl = e.currentTarget.querySelector('.qc-dock-icon');
             if (iconEl) {
               gsap.fromTo(
@@ -197,6 +202,7 @@ export default function BottomNav({ currentView, isSwitching = false, onSwitchRo
           href="#/profile"
           ref={(el) => { tabRefs.current.profile = el; }}
           className={`qc-dock-tab ${currentView === 'profile' ? 'active' : ''}`}
+          onClick={() => haptic('selection')}
         >
           <div className="qc-dock-icon">
             <ProfileIcon

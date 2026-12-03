@@ -6,6 +6,7 @@ import { inr, fmtKm, distKm, ago } from '../../data/store';
 import { flyToCart } from '../../utils/flyToCart';
 import { productCover } from '../../data/productPhotos';
 import { flyToWishlist } from '../../utils/flyToWishlist';
+import { haptic } from '../../utils/haptics';
 import {
   ProduceGraphic,
   HeartIcon,
@@ -41,6 +42,7 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
 
   const handleAdd = (e) => {
     e.stopPropagation();
+    haptic('pop');
     if (e.currentTarget) {
       gsap.fromTo(
         e.currentTarget,
@@ -107,6 +109,7 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
           className="qc-fav-btn"
           onClick={(e) => {
             e.stopPropagation();
+            haptic('pop');
             if (!isFav) {
               flyToWishlist(e.currentTarget);
             }
