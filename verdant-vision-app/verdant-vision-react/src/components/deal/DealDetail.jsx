@@ -91,9 +91,17 @@ export default function DealDetail({ deal, groupDeals = null }) {
 
   // Handle Seller Accept
   const handleAccept = async () => {
-    if (!seller || seller.sellerWallet < rules.SELLER_MIN) {
-      showToast(`Seller wallet balance must be at least ${inr(rules.SELLER_MIN)} to accept deals. Please top up.`, 'error');
-      openSheet('TOP_UP', { wallet: 'seller', minNeeded: rules.SELLER_MIN });
+    const expectedCommission = Math.round(totalOrderAmount * rules.COMMISSION * 100) / 100;
+    const minNeeded = Math.max(rules.SELLER_MIN, Math.ceil(expectedCommission));
+    const mySellerBal = Number(me?.sellerWallet ?? 0);
+    if (!me || mySellerBal < minNeeded) {
+      showToast(
+        mySellerBal < rules.SELLER_MIN
+          ? `Seller wallet balance must be at least ${inr(rules.SELLER_MIN)} to accept deals. Please top up.`
+          : `Seller wallet needs at least ${inr(minNeeded)} to cover ${Math.round(rules.COMMISSION * 100)}% commission (${inr(expectedCommission)}). Please top up.`,
+        'error'
+      );
+      openSheet('TOP_UP', { wallet: 'seller', minNeeded });
       return;
     }
     try {

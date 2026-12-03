@@ -16,7 +16,10 @@ export default function TopUp({ wallet = 'buyer', minNeeded }) {
   const currentBal = me ? (isBuyer ? me.buyerWallet : me.sellerWallet) : 0;
   const minRequired = minNeeded || (isBuyer ? rules.BUYER_MIN : rules.SELLER_MIN);
 
-  const [amount, setAmount] = useState(100);
+  const [amount, setAmount] = useState(() => {
+    const deficit = minRequired - currentBal;
+    return deficit > 100 ? Math.ceil(deficit / 10) * 10 : 100;
+  });
   const [method, setMethod] = useState('upi'); // upi, card, netbanking
   const [processing, setProcessing] = useState(false);
   const [completed, setCompleted] = useState(false);

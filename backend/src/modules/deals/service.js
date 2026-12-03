@@ -59,6 +59,15 @@ export async function acceptDeal(seller, dealId) {
     mustBe(d.status === 'pending', 'This deal is no longer pending.', 'WRONG_STATE');
     const s = await trx('users').where({ id: seller.id }).forUpdate().first('sellerWallet', 'name');
     mustBe(s.sellerWallet >= rules.SELLER_MIN, `Keep at least ${inr(rules.SELLER_MIN)} in your seller wallet to accept deals.`, 'SELLER_WALLET_LOW');
+    const expectedCommission = round2(Number(d.amount) * rules.COMMISSION);
+    const openAccepted = await trx('deals').where({ sellerId: seller.id, status: 'accepted' }).select('amount');
+    const committed = round2(openAccepted.reduce((sum, r) => sum + round2(Number(r.amount) * rules.COMMISSION), 0));
+    const available = round2(Number(s.sellerWallet) - committed);
+    mustBe(
+      available >= expectedCommission,
+      `Seller wallet needs ${inr(round2(committed + expectedCommission))} to cover ${Math.round(rules.COMMISSION * 100)}% commission on active deals (current balance: ${inr(s.sellerWallet)}). Please top up.`,
+      'SELLER_WALLET_LOW'
+    );
     const p = d.productId ? await trx('products').where({ id: d.productId }).forUpdate().first() : null;
     mustBe(p && p.qty >= d.qty, 'Not enough stock left for this request.', 'OUT_OF_STOCK');
     const left = round2(p.qty - d.qty);

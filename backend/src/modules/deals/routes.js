@@ -5,10 +5,11 @@
 import { Router } from 'express';
 import db from '../../db/index.js';
 import { parse, v, z, page } from '../../lib/validate.js';
-import { newId } from '../../lib/util.js';
-import { notFound } from '../../lib/errors.js';
+import { newId, round2, inr } from '../../lib/util.js';
+import { notFound, rule } from '../../lib/errors.js';
 import { DEAL_STATUSES } from '../../domain/constants.js';
 import { dealDTO } from '../../domain/dto.js';
+import { getRules } from '../../domain/common.js';
 import { requireUser } from '../../middleware/index.js';
 import * as svc from './service.js';
 
@@ -81,6 +82,19 @@ r.post('/group/:orderGroupId/:action', async (req, res) => {
     .where({ orderGroupId: req.params.orderGroupId, sellerId: req.user.id, status: 'pending' })
     .orderBy('createdAt', 'asc');
   if (!rows.length) throw notFound('Order request');
+  if (action === 'accept') {
+    const rules = await getRules(db);
+    const groupCommission = round2(rows.reduce((sum, d) => sum + round2(Number(d.amount) * rules.COMMISSION), 0));
+    const openAccepted = await db('deals').where({ sellerId: req.user.id, status: 'accepted' }).select('amount');
+    const committed = round2(openAccepted.reduce((sum, d) => sum + round2(Number(d.amount) * rules.COMMISSION), 0));
+    const needed = Math.max(rules.SELLER_MIN, round2(committed + groupCommission));
+    if (Number(req.user.sellerWallet) < needed) {
+      throw rule(
+        `Seller wallet needs at least ${inr(needed)} to cover ${Math.round(rules.COMMISSION * 100)}% commission for this order (balance: ${inr(req.user.sellerWallet)}). Please top up.`,
+        'SELLER_WALLET_LOW'
+      );
+    }
+  }
   const updated = [];
   for (const d of rows) {
     updated.push(await withMessages(await fn(req.user, d.id)));
