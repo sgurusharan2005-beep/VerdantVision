@@ -35,7 +35,6 @@ The app uses hash routes (`#/home`, `#/admin`), so no server rewrite rules are n
 
 - Marketplace: `https://your-site/`
 - Admin console: `https://your-site/#/admin`
-- Demo admin login: **admin@verdantvision.in** / **Admin@123** (change it in Admin → Settings)
 
 ## Feature checklist (from the requirements)
 

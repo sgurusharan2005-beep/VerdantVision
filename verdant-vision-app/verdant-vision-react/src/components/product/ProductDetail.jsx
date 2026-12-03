@@ -4,7 +4,7 @@ import { useDB, useMe, useCart, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago, fmtDate, initials } from '../../data/store';
 import { SLOTS } from '../../data/constants';
-import { getProducePhoto, getCategoryPhoto } from '../../data/produceImages';
+import { getProducePhoto } from '../../data/produceImages';
 import { ShieldCheckIcon, StarIcon, ClockIcon, PinIcon, SproutIcon, CartIcon } from '../common/Icons';
 
 export default function ProductDetail({ product: opened }) {
@@ -34,27 +34,13 @@ export default function ProductDetail({ product: opened }) {
       : Array.isArray(product.gallery) && product.gallery.length > 1
         ? product.gallery.slice(1)
         : [];
-    if (uploaded.length > 0) {
-      uploaded.forEach((imgUrl, idx) => {
-        if (imgUrl) {
-          list.push({ type: 'upload', src: imgUrl, label: `Terrace Photo ${idx + 1}` });
-        }
-      });
-    } else {
-      // Demo slides so buyers can always swipe with liquid transition
-      list.push({
-        type: 'closeup',
-        src: studioSrc,
-        label: 'Fresh Harvest Detail',
-      });
-      list.push({
-        type: 'origin',
-        src: getCategoryPhoto(product.category),
-        label: `Terrace Batch · ${seller?.area || 'Chennai'}`,
-      });
-    }
+    // Only real photos: the common studio photo, then the grower's own uploads. No stand-in
+    // slides — a stock picture must never look like this grower's harvest.
+    uploaded.forEach((imgUrl, idx) => {
+      if (imgUrl) list.push({ type: 'upload', src: imgUrl, label: `Terrace Photo ${idx + 1}` });
+    });
     return list;
-  }, [product.name, product.category, product.images, product.gallery, seller?.area]);
+  }, [product.name, product.category, product.images, product.gallery]);
 
   // Reset to front view when product changes
   useEffect(() => {

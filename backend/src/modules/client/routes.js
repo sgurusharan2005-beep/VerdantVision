@@ -1,7 +1,6 @@
 /* =====================================================================
    Customer-app routes used by the React app (verdant-vision-react/src/api/client.js):
      GET  /v1/bootstrap                 everything one screen load needs, in the app's DB shape
-     POST /v1/auth/demo-login {userId}  one-tap sign-in as a SAMPLE account (only when DEMO_LOGIN=true)
      GET  /v1/cart   PUT /v1/cart {items}
      POST /v1/wallet/topup {wallet, amount}   instant top-up — demo payments only; real gateways use
                                               /v1/wallet/topups + /confirm (see wallet/routes.js)
@@ -13,12 +12,11 @@ import { Router } from 'express';
 import db from '../../db/index.js';
 import config from '../../config/index.js';
 import { parse, v, z } from '../../lib/validate.js';
-import { notFound, rule, AppError } from '../../lib/errors.js';
+import { notFound, rule } from '../../lib/errors.js';
 import { newId } from '../../lib/util.js';
 import { getRules } from '../../domain/common.js';
 import { meDTO, publicUserDTO, productDTO, dealDTO, txnDTO, notifDTO, ticketDTO } from '../../domain/dto.js';
-import { requireUser, optionalUser, authLimiter } from '../../middleware/index.js';
-import { issueSession, publicSession } from '../auth/tokens.js';
+import { requireUser, optionalUser } from '../../middleware/index.js';
 import { settleAutoVerify } from '../products/service.js';
 import { payments } from '../../adapters/payments.js';
 import { creditPayment } from '../wallet/routes.js';
@@ -55,7 +53,6 @@ r.get('/bootstrap', optionalUser, async (req, res) => {
   ]);
   // People the screens need to show: sellers of listed produce + my deal counterparties. Public fields only.
   const ids = new Set([...products.map(p => p.sellerId), ...deals.flatMap(d => [d.buyerId, d.sellerId])]);
-  if (config.DEMO_LOGIN) (await db('users').where({ demo: true, status: 'active' }).select('id')).forEach(u => ids.add(u.id));
   if (me) ids.delete(me.id);
   const people = ids.size ? await db('users').whereIn('id', [...ids]) : [];
   const msgsBy = {}; messages.forEach(m => (msgsBy[m.dealId] ||= []).push(m));
@@ -73,20 +70,9 @@ r.get('/bootstrap', optionalUser, async (req, res) => {
     crops: crops.map(cropDTO),
     carts: me ? { [me.id]: cart?.items || [] } : {},
     settings: await getRules(db),
-    features: { demoLogin: config.DEMO_LOGIN, payments: payments().name },
+    features: { payments: payments().name },
     ...(suspended ? { suspended: { name: suspended.name, reason: suspended.blockReason || null, at: suspended.blockedAt || null } } : {})
   } });
-});
-
-/* Local demos only: sign in as a seeded sample account without an SMS. Refused in production by config. */
-r.post('/auth/demo-login', authLimiter, async (req, res) => {
-  if (!config.DEMO_LOGIN) throw new AppError(403, 'DEMO_LOGIN_DISABLED', 'Demo sign-in is turned off on this server. Sign in with your mobile number.');
-  const { userId } = parse(z.object({ userId: v.id }), req.body);
-  const u = await db('users').where({ id: userId, demo: true }).first();
-  if (!u) throw notFound('Demo account');
-  if (u.status === 'blocked') throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended.');
-  const s = await issueSession(db, { type: 'user', subjectId: u.id, meta: { ip: req.ip, userAgent: req.get('user-agent') } });
-  res.json({ data: { user: meDTO(u), session: publicSession(s) } });
 });
 
 /* ---------- Cart (server copy so it follows the user across devices) ---------- */

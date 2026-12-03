@@ -56,76 +56,13 @@ export const todayISO = () => {
   return d.toISOString().slice(0, 10);
 };
 
+/* The marketplace starts empty in the browser; everything real comes from the API
+   (/v1/bootstrap). Version 2 drops copies cached by older builds, which held made-up
+   sample growers and listings. */
+const STORE_VERSION = 2;
 function seed() {
-  const t = now(), day = 864e5;
-  const A = (n) => areaByName(n);
-  const seller = (id, name, area, rating, count, mobile) => ({
-    id, name, mobile, email: name.split(' ')[0].toLowerCase() + '@example.com',
-    area, lat: A(area).lat, lng: A(area).lng,
-    roles: { buyer: false, seller: true }, buyerWallet: 0, sellerWallet: 480,
-    verification: 'verified', supply: [], rating, ratingCount: count,
-    demo: true, createdAt: t - 90 * day, status: 'active',
-  });
-  const buyer = (id, name, area, mobile) => ({
-    id, name, mobile, email: name.split(' ')[0].toLowerCase() + '@example.com',
-    area, lat: A(area).lat, lng: A(area).lng,
-    roles: { buyer: true, seller: false }, buyerWallet: 150, sellerWallet: 0,
-    verification: 'none', supply: [], rating: 0, ratingCount: 0,
-    demo: true, createdAt: t - 40 * day, status: 'active',
-  });
-  const users = [
-    seller('s_lakshmi', 'Lakshmi Raghavan', 'Adyar', 4.8, 36, '9840011001'),
-    seller('s_arun', 'Arun Kumar', 'Anna Nagar', 4.5, 21, '9840011002'),
-    seller('s_fathima', 'Fathima Begum', 'Mylapore', 4.9, 52, '9840011003'),
-    seller('s_suresh', 'Suresh Iyer', 'Velachery', 4.2, 14, '9840011004'),
-    seller('s_priya', 'Priya Natarajan', 'Besant Nagar', 4.7, 29, '9840011005'),
-    seller('s_karthik', 'Karthik Selvam', 'Porur', 4.0, 9, '9840011006'),
-    seller('s_meena', 'Meena Joseph', 'T. Nagar', 4.6, 18, '9840011007'),
-    seller('s_vasanth', 'Vasanth Rao', 'Kotturpuram', 4.4, 11, '9840011008'),
-    buyer('b_ravi', 'Ravi Shankar', 'Guindy', '9840022001'),
-    buyer('b_divya', 'Divya Menon', 'Saidapet', '9840022002'),
-  ];
-
-  const P = (sellerId, name, price, qty, slots, harvestAgo, desc, methods = ['Compost']) => {
-    const c = catalogFind(name) || { name, cat: 'Vegetables', unit: 'kg', mrp: Math.round(price * 1.25) };
-    return {
-      id: uid('p'), sellerId, name: c.name, category: c.cat, unit: c.unit,
-      mrp: c.mrp || Math.round(price * 1.25),
-      images: [], price, qty, slots, harvestDate: t - harvestAgo * day, desc,
-      pesticideFree: true, methods, status: 'live',
-      verifyId: 'VV-' + Math.floor(100000 + Math.random() * 899999),
-      createdAt: t - harvestAgo * day - 2 * 3600e3,
-    };
-  };
-
-  const products = [
-    P('s_lakshmi', 'Tomato', 60, 6, ['morning', 'evening'], 1, 'Country tomatoes from 14 grow bags on our terrace.', ['Vermicompost', 'Neem oil spray']),
-    P('s_lakshmi', 'Curry Leaves', 15, 12, ['morning'], 0, 'Freshly cut sprigs from a 6-year-old plant.'),
-    P('s_arun', 'Brinjal', 55, 4, ['evening'], 1, 'Purple brinjal, harvested tender.', ['Compost', 'Cow-dung manure']),
-    P('s_arun', 'Potato', 42, 8, ['morning', 'evening'], 1, 'Organic terrace-bed golden potatoes, earthy and sweet.', ['Compost', 'Coco-peat beds']),
-    P('s_arun', 'Green Chilli', 90, 2, ['morning', 'afternoon', 'evening'], 2, 'Medium-hot chillies.'),
-    P('s_fathima', 'Amaranthus (Keerai)', 25, 15, ['morning'], 0, 'Red and green keerai, cut at 28 days.', ['Vermicompost', 'Panchagavya']),
-    P('s_fathima', 'Mint', 20, 10, ['morning', 'evening'], 0, 'Pudina from our balcony troughs.'),
-    P('s_suresh', 'Cucumber', 45, 5, ['afternoon', 'evening'], 1, 'Crisp salad cucumbers grown on a terrace trellis.', ['Drip irrigation', 'Compost']),
-    P('s_priya', 'Sunflower Microgreens', 80, 8, ['morning'], 0, 'Grown in coco peat trays, harvested on order day.'),
-    P('s_priya', 'Lettuce', 40, 6, ['morning', 'afternoon'], 1, 'Loose-leaf lettuce. Sweet, no bitterness.'),
-    P('s_karthik', 'Banana', 70, 3, ['evening'], 3, 'Poovan bananas from our backyard tree.', ['Cow-dung manure']),
-    P('s_karthik', 'Papaya', 35, 6, ['afternoon', 'evening'], 2, 'Ripe papaya, about 1.2 kg each.'),
-    P('s_meena', 'Coriander', 18, 14, ['morning', 'evening'], 0, 'Bunches of tender coriander, roots on so it stays fresh.'),
-    P('s_meena', 'Lemon', 120, 2, ['morning'], 4, 'Juicy country lemons. About 18–20 per kg.', ['Compost', 'Neem oil spray']),
-    P('s_vasanth', 'Spinach', 22, 9, ['morning', 'afternoon'], 1, 'Palak grown in 12-inch pots. Dark, tender leaves.'),
-    P('s_vasanth', 'Radish Microgreens', 70, 5, ['morning'], 0, 'Peppery radish shoots. Great on dosa and salads.'),
-    P('s_suresh', 'Guava', 80, 4, ['evening'], 2, 'White-flesh guavas from a 5-year-old tree.'),
-  ];
-
-  const posts = [
-    { id: uid('post'), author: 'Fathima Begum', area: 'Mylapore', text: 'Keerai yield doubled after switching to panchagavya every 10 days!', likes: 24, liked: false, at: t - 5 * 3600e3 },
-    { id: uid('post'), author: 'Priya Natarajan', area: 'Besant Nagar', text: 'Microgreens tip: keep trays in the dark for the first 3 days.', likes: 17, liked: false, at: t - 26 * 3600e3 },
-    { id: uid('post'), author: 'Arun Kumar', area: 'Anna Nagar', text: 'Looking for neighbours in Anna Nagar to do combined pickup on Saturdays.', likes: 9, liked: false, at: t - 50 * 3600e3 },
-  ];
-
   return {
-    version: 1, users, products, deals: [], notifications: [], txns: [], crops: [], posts, carts: {},
+    version: STORE_VERSION, users: [], products: [], deals: [], notifications: [], txns: [], crops: [], posts: [], carts: {},
     session: { userId: null, role: 'buyer', guestArea: null, verifyMode: 'auto' },
     settings: { ...CFG },
   };
@@ -146,7 +83,7 @@ export function loadDB() {
   } catch (e) { /* ignore */ }
 
   const defaultDb = seed();
-  if (!db || !Array.isArray(db.users) || !Array.isArray(db.products) || db.version !== 1) {
+  if (!db || !Array.isArray(db.users) || !Array.isArray(db.products) || db.version !== STORE_VERSION) {
     db = defaultDb;
   } else {
     // Ensure all required collections exist safely

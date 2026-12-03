@@ -39,16 +39,7 @@ export default function Login() {
         </Field>
         {err && <p className="err" role="alert">{err}</p>}
         <Button type="submit" variant="primary" size="lg" loading={busy} icon="lock" className="block">Sign in</Button>
-        <details className="demo-creds">
-          <summary>Demo accounts (one per role)</summary>
-          <table><tbody>
-            <tr><td>Super admin</td><td>admin@verdantvision.in</td><td>Admin@123</td></tr>
-            <tr><td>Operations</td><td>ops@verdantvision.in</td><td>Ops@12345</td></tr>
-            <tr><td>Finance</td><td>finance@verdantvision.in</td><td>Finance@123</td></tr>
-            <tr><td>Support</td><td>support@verdantvision.in</td><td>Support@123</td></tr>
-          </tbody></table>
-          <p className="hint">Change these in Settings → Team before sharing the link.</p>
-        </details>
+        <p className="hint" style={{ marginTop: 14 }}>Staff accounts are created by a super admin in Settings → Team.</p>
       </form>
     </div>
   );

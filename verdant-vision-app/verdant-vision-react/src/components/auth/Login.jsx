@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { useDB } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
-import { initials } from '../../data/store';
 import { api, setToken } from '../../api/client';
-import { LightningIcon, AlertCircleIcon, InfoIcon } from '../common/Icons';
+import { AlertCircleIcon, InfoIcon } from '../common/Icons';
 
 export default function Login({ onDone }) {
-  const { db, setSession, refreshDB } = useDB();
+  const { setSession, refreshDB } = useDB();
   const { closeSheet, openSheet, showToast, showOtpIsland } = useUI();
 
   const [mobile, setMobile] = useState('');
@@ -15,29 +14,6 @@ export default function Login({ onDone }) {
   const [enteredOtp, setEnteredOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-
-  const demoUsers = db.users.filter((u) => u.demo).slice(0, 5);
-
-  const handleQuickLogin = async (user) => {
-    setBusy(true);
-    setErr('');
-    try {
-      const res = await api.demoLogin(user.id);
-      setToken(res.session.accessToken);
-      setSession({
-        userId: res.user.id,
-        role: res.user.roles.seller ? 'seller' : 'buyer',
-      });
-      await refreshDB();
-      showToast(`Signed in as ${res.user.name} (${res.user.roles.seller ? 'Seller' : 'Buyer'})`, 'success');
-      if (onDone) onDone();
-      closeSheet();
-    } catch (e) {
-      setErr(e.message || 'Sign in failed');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
@@ -103,39 +79,9 @@ export default function Login({ onDone }) {
       <div className="sheet-body">
         {step === 1 ? (
           <div>
-            {/* Quick Demo Switcher */}
-            <div style={{ marginBottom: '20px' }}>
-              <div className="lbl" style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <LightningIcon size={14} color="#D97706" /> 1-Click Demo Profiles:
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {demoUsers.map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    className="menu-item"
-                    style={{ padding: '8px 12px', border: '1px solid var(--line-2)', borderRadius: 'var(--r)' }}
-                    onClick={() => handleQuickLogin(u)}
-                  >
-                    <div className={`avatar ${u.roles.seller ? 'blue' : 'sun'}`} style={{ width: '32px', height: '32px', fontSize: '12px' }}>
-                      {initials(u.name)}
-                    </div>
-                    <div style={{ flex: 1, textAlign: 'left' }}>
-                      <div style={{ fontSize: '13px', fontWeight: '700' }}>{u.name}</div>
-                      <small className="menu-sub">{u.area} • {u.roles.seller ? 'Seller' : 'Buyer'}</small>
-                    </div>
-                    <span className="badge badge-outline" style={{ fontSize: '11px' }}>
-                      Sign In →
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ textAlign: 'center', margin: '14px 0', color: 'var(--muted)', fontSize: '12px', position: 'relative' }}>
-              <span style={{ background: '#fff', padding: '0 8px', position: 'relative', zIndex: 1 }}>OR ENTER MOBILE NUMBER</span>
-              <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: '1px', background: 'var(--line)' }} />
-            </div>
+            <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '0 0 14px' }}>
+              Sign in with your mobile number. We'll send a one-time code by SMS.
+            </p>
 
             {err && (
               <div className="banner banner-warn" style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>

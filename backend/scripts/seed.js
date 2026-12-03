@@ -1,8 +1,10 @@
 /* Seed — safe to run repeatedly.
    1. Always: the first super admin (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD) if no super admin exists.
-   2. Non-production + SEED_SAMPLE_DATA=true: demo staff for every role, and the sample marketplace
-      (same growers, buyers and listings as the customer app's demo) when the users table is empty.
-   Sample rows have demo=true: they never get notifications and can be told apart from real customers. */
+      Without SEED_ADMIN_PASSWORD a random password is generated and printed once — no known defaults.
+   2. Local development only (SEED_SAMPLE_DATA=true, never production): made-up growers, buyers and
+      listings when the users table is empty. Those rows have demo=true so they can be told apart
+      and deleted. Other staff are added by a super admin in the portal (Settings → Team). */
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import db from '../src/db/index.js';
 import config from '../src/config/index.js';
@@ -20,23 +22,13 @@ async function seedAdmins() {
     let password = config.SEED_ADMIN_PASSWORD;
     if (!password) {
       if (config.isProd) throw new Error('Set SEED_ADMIN_PASSWORD (12+ characters) to create the first super admin in production.');
-      password = 'Admin@123';
+      password = randomBytes(12).toString('base64url');
     }
     if (config.isProd && password.length < 12) throw new Error('SEED_ADMIN_PASSWORD must be at least 12 characters in production.');
     await db('admins').insert({ id: newId('adm'), email: config.SEED_ADMIN_EMAIL.toLowerCase(), name: 'Platform Admin', role: 'super_admin',
       passwordHash: await bcrypt.hash(password, 12), mustChangePassword: config.isProd, createdBy: 'seed' });
-    log(`✓ super admin ${config.SEED_ADMIN_EMAIL}${config.SEED_ADMIN_PASSWORD ? '' : ' / Admin@123 (development default)'}`);
+    log(`✓ super admin ${config.SEED_ADMIN_EMAIL}${config.SEED_ADMIN_PASSWORD ? '' : ` / ${password}  ← generated; save it now, it is not shown again`}`);
   } else log('• super admin already exists');
-
-  if (config.isProd || !config.SEED_SAMPLE_DATA) return;
-  for (const [email, pass, name, role] of [
-    ['ops@verdantvision.in', 'Ops@12345', 'Operations Desk', 'operations'],
-    ['finance@verdantvision.in', 'Finance@123', 'Finance Desk', 'finance'],
-    ['support@verdantvision.in', 'Support@123', 'Support Desk', 'support']
-  ]) {
-    const exists = await db('admins').whereRaw('lower(email) = ?', [email]).first('id');
-    if (!exists) { await db('admins').insert({ id: newId('adm'), email, name, role, passwordHash: await bcrypt.hash(pass, 10), createdBy: 'seed' }); log(`✓ demo staff ${email} / ${pass}`); }
-  }
 }
 
 async function seedSettings() {

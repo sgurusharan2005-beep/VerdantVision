@@ -22,10 +22,4 @@ export function download(name, text, type = 'text/csv;charset=utf-8') {
 
 export const exportCSV = (name, header, rows) => download(`verdant-vision-${name}-${todayISO()}.csv`, toCSV([header, ...rows]));
 
-/** Salted SHA-256. Demo-grade only — production must authenticate on the server. */
-export async function hashPassword(password, salt) {
-  const data = new TextEncoder().encode(`${salt}:${password}`);
-  const buf = await crypto.subtle.digest('SHA-256', data);
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
-export const newSalt = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
+

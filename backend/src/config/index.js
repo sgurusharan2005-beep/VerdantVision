@@ -101,10 +101,9 @@ const schema = z.object({
   AUTH_RATE_LIMIT_PER_15M: int(20, 1),
   API_RATE_LIMIT_PER_MIN: int(300, 1),
   ALLOW_DEMO_IN_PRODUCTION: bool(false),
-  DEMO_LOGIN: bool(false),                        // allow one-tap sign-in as seeded sample accounts (local demos only)          // staging only: permit console SMS + demo payments with NODE_ENV=production
   SEED_ADMIN_EMAIL: str('admin@verdantvision.in'),
   SEED_ADMIN_PASSWORD: str(),
-  SEED_SAMPLE_DATA: bool(true)
+  SEED_SAMPLE_DATA: bool(false)  // made-up growers/listings, local development only
 }).superRefine((c, ctx) => {
   const bad = (path, message) => ctx.addIssue({ code: 'custom', path: [path], message });
   if (c.STORAGE_DRIVER === 's3' && !c.S3_BUCKET) bad('S3_BUCKET', 'required when STORAGE_DRIVER=s3');
@@ -120,7 +119,6 @@ const schema = z.object({
   if (c.JWT_SECRET.length < 32 || /change-me|local-dev/i.test(c.JWT_SECRET)) bad('JWT_SECRET', 'use a random value of 32+ characters in production (openssl rand -base64 48)');
   if (c.OTP_SECRET.length < 32 || /change-me|local-dev/i.test(c.OTP_SECRET)) bad('OTP_SECRET', 'use a random value of 32+ characters in production');
   if (c.OTP_DEV_ECHO && !c.ALLOW_DEMO_IN_PRODUCTION) bad('OTP_DEV_ECHO', 'must be false in production (unless ALLOW_DEMO_IN_PRODUCTION=true)');
-  if (c.DEMO_LOGIN && !c.ALLOW_DEMO_IN_PRODUCTION) bad('DEMO_LOGIN', 'signs in without an OTP; never enable it in production');
   if (!c.CORS_ORIGINS.length || c.CORS_ORIGINS.includes('*')) bad('CORS_ORIGINS', 'list the exact frontend origins in production');
   if (!c.ALLOW_DEMO_IN_PRODUCTION) {
     if (c.SMS_DRIVER === 'console') bad('SMS_DRIVER', 'console only logs OTPs; choose twilio or msg91 (or set ALLOW_DEMO_IN_PRODUCTION=true for staging)');

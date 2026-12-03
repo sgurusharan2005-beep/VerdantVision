@@ -24,41 +24,36 @@ export default function GrowHub() {
 
   const [tab, setTab] = useState('weather'); // 'weather' | 'crops' | 'community'
 
-  // Weather state (Chennai default)
-  const [weather, setWeather] = useState({
-    temp: 31,
-    desc: 'Sunny with coastal breeze',
-    humidity: 74,
-    rain: '10%',
-    type: 'sun',
-    forecast: [
-      { day: 'Mon', temp: 32, type: 'sun' },
-      { day: 'Tue', temp: 31, type: 'cloud-sun' },
-      { day: 'Wed', temp: 30, type: 'rain' },
-      { day: 'Thu', temp: 32, type: 'sun' },
-      { day: 'Fri', temp: 33, type: 'sun' },
-    ],
-  });
-
-  // Try fetching live weather from Open-Meteo
+  // Live Chennai weather from Open-Meteo (free, no key). Nothing is shown until real data
+  // arrives — no made-up numbers. null = loading, false = unavailable.
+  const [weather, setWeather] = useState(null);
   useEffect(() => {
+    // WMO weather codes → our three icons.
+    const kind = (code) => (code >= 51 ? 'rain' : code >= 2 ? 'cloud-sun' : 'sun');
     fetch(
-      'https://api.open-meteo.com/v1/forecast?latitude=13.0827&longitude=80.2707&current_weather=true&daily=temperature_2m_max,weathercode&timezone=Asia%2FKolkata'
+      'https://api.open-meteo.com/v1/forecast?latitude=13.0827&longitude=80.2707'
+      + '&current=temperature_2m,relative_humidity_2m,weather_code'
+      + '&daily=temperature_2m_max,weather_code,precipitation_probability_max&forecast_days=5&timezone=Asia%2FKolkata'
     )
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('weather'))))
       .then((data) => {
-        if (data && data.current_weather) {
-          const t = Math.round(data.current_weather.temperature);
-          setWeather((prev) => ({
-            ...prev,
-            temp: t,
-            desc: t > 33 ? 'Hot & Dry — Shade terrace crops' : 'Moderate coastal sun',
-          }));
-        }
+        const c = data?.current, d = data?.daily;
+        if (!c || !d?.time) throw new Error('weather');
+        const t = Math.round(c.temperature_2m);
+        setWeather({
+          temp: t,
+          desc: kind(c.weather_code) === 'rain' ? 'Rain around — hold off watering'
+            : t > 33 ? 'Hot & dry — shade terrace crops' : 'Moderate coastal sun',
+          humidity: Math.round(c.relative_humidity_2m),
+          rain: `${d.precipitation_probability_max?.[0] ?? 0}%`,
+          forecast: d.time.map((iso, i) => ({
+            day: new Date(`${iso}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short' }),
+            temp: Math.round(d.temperature_2m_max[i]),
+            type: kind(d.weather_code[i]),
+          })),
+        });
       })
-      .catch(() => {
-        // Fallback already in place
-      });
+      .catch(() => setWeather(false));
   }, []);
 
   // Community posts
@@ -66,11 +61,7 @@ export default function GrowHub() {
   const [newPostText, setNewPostText] = useState('');
 
   // Crop reminders
-  const crops = db.crops || [
-    { id: 'c1', name: 'Country Tomato', sownAgo: 38, daysToHarvest: 75, stage: 'Flowering & Fruiting' },
-    { id: 'c2', name: 'Amaranthus (Keerai)', sownAgo: 18, daysToHarvest: 28, stage: 'Tender Vegetative' },
-    { id: 'c3', name: 'Green Chilli', sownAgo: 50, daysToHarvest: 80, stage: 'Harvest Ready' },
-  ];
+  const crops = db.crops || [];
 
   // Crisp 2D GSAP stagger entrance when switching tabs
   useLayoutEffect(() => {
@@ -190,11 +181,15 @@ export default function GrowHub() {
               <div className="qc-2d-weather-top">
                 <div>
                   <span className="qc-2d-eyebrow">CHENNAI ROOFTOP WEATHER</span>
-                  <div className="qc-2d-weather-temp">{weather.temp}°C</div>
-                  <div className="qc-2d-weather-desc">{weather.desc}</div>
-                  <div className="qc-2d-weather-meta">
-                    Humidity {weather.humidity}% • Rain chance {weather.rain}
+                  <div className="qc-2d-weather-temp">{weather ? `${weather.temp}°C` : '—'}</div>
+                  <div className="qc-2d-weather-desc">
+                    {weather ? weather.desc : weather === false ? 'Weather is unavailable right now' : 'Loading live weather…'}
                   </div>
+                  {weather && (
+                    <div className="qc-2d-weather-meta">
+                      Humidity {weather.humidity}% • Rain chance {weather.rain}
+                    </div>
+                  )}
                 </div>
                 <div className="qc-2d-weather-icon">
                   <SunIcon size={40} color="#15803D" />
@@ -202,7 +197,7 @@ export default function GrowHub() {
               </div>
 
               <div className="qc-2d-forecast">
-                {weather.forecast.map((f, i) => (
+                {(weather?.forecast || []).map((f, i) => (
                   <div key={i} className="qc-2d-forecast-day">
                     <span>{f.day}</span>
                     <div className="qc-2d-forecast-ic">

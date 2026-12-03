@@ -76,13 +76,12 @@ test('admin lockout after repeated wrong passwords', async () => {
   assert.ok(r.headers['retry-after']);
 });
 
-test('demo login is gated by DEMO_LOGIN and only for sample accounts', async () => {
-  await db('users').insert({ id: 'b_demo', name: 'Demo Buyer', mobile: '9000000001', area: 'Adyar', isBuyer: true, demo: true });
-  const real = await signUp();
-  await api().post('/v1/auth/demo-login').send({ userId: real.user.id }).expect(404);
-  const d = (await api().post('/v1/auth/demo-login').send({ userId: 'b_demo' }).expect(200)).body.data;
-  const boot = (await api().get('/v1/bootstrap').set(auth(d.session.accessToken)).expect(200)).body.data;
-  assert.equal(boot.me.id, 'b_demo');
+test('there is no password-less demo sign-in', async () => {
+  await db('users').insert({ id: 'b_demo', name: 'Sample Buyer', mobile: '9000000001', area: 'Adyar', isBuyer: true, demo: true });
+  const r = await api().post('/v1/auth/demo-login').send({ userId: 'b_demo' });
+  assert.notEqual(r.status, 200, 'the endpoint no longer exists');
+  const boot = (await api().get('/v1/bootstrap').expect(200)).body.data;
+  assert.ok(!boot.users.some(u => u.id === 'b_demo'), 'sample accounts are not advertised to the app');
 });
 
 test('scheduled-job endpoint needs the job token', async () => {

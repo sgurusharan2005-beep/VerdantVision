@@ -33,8 +33,8 @@ npm run dev          # → http://localhost:4000
 npm run check:env    # verifies config, DB, storage — run it any time
 ```
 
-- **Admin sign-in:** `admin@verdantvision.in` / `Admin@123`. Demo staff for each role are created too: `ops@`, `finance@`, `support@`.
-- **Customer sign-in:** in development the OTP is returned in the API response (`OTP_DEV_ECHO=true`) and printed in the server log. The sample accounts also have one-tap demo login (`DEMO_LOGIN=true`).
+- **Admin sign-in:** `npm run db:seed` creates the first super admin (`SEED_ADMIN_EMAIL`). Set `SEED_ADMIN_PASSWORD`, or the seed generates a random one and prints it once. Add other staff in the portal under Settings → Team.
+- **Customer sign-in:** in development the OTP is returned in the API response (`OTP_DEV_ECHO=true`) and printed in the server log.
 
 ## Scripts
 
@@ -43,7 +43,7 @@ npm run check:env    # verifies config, DB, storage — run it any time
 | `npm run dev` / `npm start` | API with reload / production start |
 | `npm run setup` | `db:create` + `db:migrate` + `db:seed` |
 | `npm run db:migrate` · `db:rollback` · `db:status` | Schema migrations (run before each deploy) |
-| `npm run db:seed` | First super admin; in development, also demo staff and sample data. Safe to re-run |
+| `npm run db:seed` | First super admin. With `SEED_SAMPLE_DATA=true` (local development only) also made-up sample listings. Safe to re-run |
 | `npm run db:reset` | Drop and rebuild the schema, then seed (refused in production) |
 | `npm run db:import -- backup.json` | Import an admin-portal backup or the old customer localStorage JSON |
 | `npm run job -- auto-verify` / `housekeeping` | Run a scheduled job once |

@@ -129,13 +129,6 @@ export const can = (admin, perm, db) => {
   return (P[perm] || []).includes(admin.role);
 };
 
-/* Seed staff accounts so every role can be tried out in the demo (passwords upgraded to hashes on first sign-in). */
-export const DEMO_STAFF = [
-  { email: 'ops@verdantvision.in', pass: 'Ops@12345', name: 'Operations Desk', role: 'operations' },
-  { email: 'finance@verdantvision.in', pass: 'Finance@123', name: 'Finance Desk', role: 'finance' },
-  { email: 'support@verdantvision.in', pass: 'Support@123', name: 'Support Desk', role: 'support' }
-];
-
 /* ---------- Status vocab (same strings as the marketplace) ---------- */
 export const DEAL_STATUS = {
   pending: { label: 'Pending', tone: 'warn' },

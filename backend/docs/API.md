@@ -46,7 +46,6 @@ Base URL: `http://localhost:4000` (dev). Send and receive JSON.
 | POST | `/v1/auth/register` | `{registrationToken, name, email, area, role:'buyer'\|'seller', supply?}` → `{user, session}` |
 | POST | `/v1/auth/refresh` | `{refreshToken}` → new `session` |
 | POST | `/v1/auth/logout` | `{refreshToken}` |
-| POST | `/v1/auth/demo-login` | `{userId}`. Sample accounts only, and only when `DEMO_LOGIN=true` |
 
 ## Signed-in customer
 

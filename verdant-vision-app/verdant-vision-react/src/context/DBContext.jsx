@@ -37,6 +37,7 @@ function reducer(state, action) {
           ...state.db,
           ...action.data,
           suspended: action.data.suspended || null, // present only while the signed-in account is suspended
+          version: state.db?.version,               // the browser cache's format, not the API's
           session: {
             ...prevSession,
             userId: me?.id || null,

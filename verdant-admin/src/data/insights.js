@@ -5,7 +5,7 @@
    returns the factors that produced it so admins can trust and act on it.
    ===================================================================== */
 import { round2, sum, median, DAY, HOUR } from '../lib/format';
-import { AREAS } from './seed';
+import { AREAS } from './areas';
 import { productVisible, ticketOpen, REVIEW_FLAG_RE } from './selectors';
 
 const now = () => Date.now();

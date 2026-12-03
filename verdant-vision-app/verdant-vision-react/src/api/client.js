@@ -90,7 +90,7 @@ export const api = {
   sendOtp: (mobile) => request('/v1/auth/otp', { method: 'POST', body: { mobile } }),
   verifyOtp: (mobile, code) => request('/v1/auth/verify', { method: 'POST', body: { mobile, code } }),
   registerUser: (payload) => request('/v1/auth/register', { method: 'POST', body: payload }),
-  demoLogin: (userId) => request('/v1/auth/demo-login', { method: 'POST', body: { userId } }),
+
 
   // Account, Cart, Notifications
   updateMe: (patch) => request('/v1/me', { method: 'PATCH', body: patch }),

@@ -68,7 +68,7 @@ export function createApp() {
   app.use('/v1/events', eventsRouter);             // Server-Sent Events: live updates for the customer app
   app.use('/v1/push', pushRouter);                 // Web Push subscriptions
   app.use('/v1/admin/events', adminEventsRouter);  // before /v1/admin: streams open with a ticket, not a Bearer header
-  app.use('/v1', clientRoutes); // bootstrap, demo-login, cart, instant top-up, community, crops
+  app.use('/v1', clientRoutes); // bootstrap, cart, instant top-up, community, crops
   app.use('/v1/auth', authRoutes);
   app.use('/v1/uploads', uploadRouter);
   app.use('/v1/me/products', sellerRouter);

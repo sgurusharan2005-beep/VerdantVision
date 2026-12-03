@@ -36,14 +36,9 @@ All data comes from the Verdant Vision API ([`../backend`](../backend/)); start 
 - **Sign-in:** `POST /v1/admin/auth/login` (bcrypt, server-side lockout). Tokens are kept in sessionStorage and rotated automatically.
 - **Backups:** download from Settings → Data. Restoring is a server command (`npm run db:import`), because it replaces the live database.
 
-### Demo sign-ins (one per role — change them in Settings → Team before sharing the link)
+### Staff sign-in
 
-| Role | Email | Password |
-|---|---|---|
-| Super admin | admin@verdantvision.in | Admin@123 |
-| Operations | ops@verdantvision.in | Ops@12345 |
-| Finance | finance@verdantvision.in | Finance@123 |
-| Support | support@verdantvision.in | Support@123 |
+The first super admin is created by the backend seed (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). Other staff are added under Settings → Team. Passwords are never listed in the app or the docs.
 
 ## What it does
 

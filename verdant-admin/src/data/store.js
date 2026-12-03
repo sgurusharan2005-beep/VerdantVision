@@ -88,7 +88,3 @@ export function ensureInitialised() {
   }, 15000);
 }
 
-/** Sample data lives on the server now; resetting it is a server command. */
-export function resetToSample() {
-  throw new Error('Sample data is managed on the server: run `npm run db:reset` in the backend folder (development only).');
-}
