@@ -139,22 +139,22 @@
             <div class="cart-rig" id="cart-rig">
               <div class="cart-veggies" id="cart-veggies">
                 <!-- Back / Base Layer (Deep inside basket) -->
-                <img src="assets/prod-keerai.png" alt="Siru Keerai" class="veg-png veg-keerai" data-mass="0.7" data-rot="-14" />
-                <img src="assets/prod-spinach.png" alt="Fresh Spinach" class="veg-png veg-spinach" data-mass="0.65" data-rot="-8" />
-                <img src="assets/prod-coriander.png" alt="Fresh Coriander" class="veg-png veg-coriander" data-mass="0.6" data-rot="10" />
+                <img src="assets/prod-keerai.png" alt="Siru Keerai" class="veg-png veg-keerai" data-veg="keerai" data-mass="0.7" data-rot="-14" />
+                <img src="assets/prod-spinach.png" alt="Fresh Spinach" class="veg-png veg-spinach" data-veg="spinach" data-mass="0.65" data-rot="-8" />
+                <img src="assets/prod-coriander.png" alt="Fresh Coriander" class="veg-png veg-coriander" data-veg="coriander" data-mass="0.6" data-rot="10" />
                 <img src="assets/prod-lettuce.png" alt="Crisp Lettuce" class="veg-png veg-lettuce" data-mass="0.8" data-rot="-3" />
-                <img src="assets/prod-curry-leaves.png" alt="Curry Leaves" class="veg-png veg-curry" data-mass="0.55" data-rot="16" />
+                <img src="assets/prod-curry-leaves.png" alt="Curry Leaves" class="veg-png veg-curry" data-veg="curry" data-mass="0.55" data-rot="16" />
 
                 <!-- Mid Layer (Dense veggies) -->
                 <img src="assets/prod-potato.png" alt="Organic Potato" class="veg-png veg-potato" data-mass="1.35" data-rot="-6" />
-                <img src="assets/prod-brinjal.png" alt="Organic Brinjal" class="veg-png veg-brinjal" data-mass="1.15" data-rot="14" />
-                <img src="assets/prod-guava.png" alt="Fresh Guava" class="veg-png veg-guava" data-mass="1.1" data-rot="-10" />
+                <img src="assets/prod-brinjal.png" alt="Organic Brinjal" class="veg-png veg-brinjal" data-veg="brinjal" data-mass="1.15" data-rot="14" />
+                <img src="assets/prod-guava.png" alt="Fresh Guava" class="veg-png veg-guava" data-veg="guava" data-mass="1.1" data-rot="-10" />
                 <img src="assets/prod-cucumber.png" alt="Fresh Cucumber" class="veg-png veg-cucumber" data-mass="1.05" data-rot="-18" />
 
                 <!-- Front / Top Overflow Layer -->
-                <img src="assets/prod-tomato.png" alt="Country Tomato" class="veg-png veg-tomato" data-mass="0.95" data-rot="-7" />
+                <img src="assets/prod-tomato.png" alt="Country Tomato" class="veg-png veg-tomato" data-veg="tomato" data-mass="0.95" data-rot="-7" />
                 <img src="assets/prod-tomato.png" alt="Country Tomato" class="veg-png veg-tomato-2" data-mass="0.9" data-rot="11" />
-                <img src="assets/prod-mint.png" alt="Garden Mint" class="veg-png veg-mint" data-mass="0.55" data-rot="-12" />
+                <img src="assets/prod-mint.png" alt="Garden Mint" class="veg-png veg-mint" data-veg="mint" data-mass="0.55" data-rot="-12" />
                 <img src="assets/prod-lemon.png" alt="Fresh Lemon" class="veg-png veg-lemon" data-mass="0.85" data-rot="12" />
                 <img src="assets/prod-chilli.png" alt="Green Chilli" class="veg-png veg-chilli" data-mass="0.5" data-rot="20" />
               </div>
@@ -244,35 +244,35 @@
           </div>
 
           <div class="produce-row">
-            <div class="produce-chip">
+            <div class="produce-chip" data-veg="tomato">
               <img src="assets/prod-tomato.png" alt="Country Tomato" />
               <span>Country Tomato</span>
             </div>
-            <div class="produce-chip">
+            <div class="produce-chip" data-veg="keerai">
               <img src="assets/prod-keerai.png" alt="Siru Keerai" />
               <span>Siru Keerai</span>
             </div>
-            <div class="produce-chip">
+            <div class="produce-chip" data-veg="mint">
               <img src="assets/prod-mint.png" alt="Fresh Mint" />
               <span>Fresh Mint</span>
             </div>
-            <div class="produce-chip">
+            <div class="produce-chip" data-veg="coriander">
               <img src="assets/prod-coriander.png" alt="Coriander" />
               <span>Coriander</span>
             </div>
-            <div class="produce-chip">
+            <div class="produce-chip" data-veg="brinjal">
               <img src="assets/prod-brinjal.png" alt="Organic Brinjal" />
               <span>Brinjal</span>
             </div>
-            <div class="produce-chip">
+            <div class="produce-chip" data-veg="spinach">
               <img src="assets/prod-spinach.png" alt="Baby Spinach" />
               <span>Baby Spinach</span>
             </div>
-            <div class="produce-chip">
+            <div class="produce-chip" data-veg="guava">
               <img src="assets/prod-guava.png" alt="Fresh Guava" />
               <span>Fresh Guava</span>
             </div>
-            <div class="produce-chip">
+            <div class="produce-chip" data-veg="curry">
               <img src="assets/prod-curry-leaves.png" alt="Curry Leaves" />
               <span>Curry Leaves</span>
             </div>
@@ -392,25 +392,17 @@
       </section>
     </main>
 
-    <footer class="footer">
-      <!-- AI 2D Animated Terrace Vegetable Garden Background -->
-      <div class="footer-terrace-bg" aria-hidden="true">
-        <img src="assets/terrace-footer-bg.png" alt="" class="footer-terrace-img" />
+    <footer class="footer" id="footer">
+      <!-- Minimal 3D Retro Terrace Horizon & 35mm Grain Layer (Clean Background) -->
+      <div class="footer-retro-grid" aria-hidden="true"></div>
+      <div class="footer-film-grain" aria-hidden="true"></div>
 
-        <!-- Crisp Real PNG Vegetables Swaying in the Terrace Breeze -->
-        <div class="footer-terrace-veggies">
-          <img src="assets/prod-tomato.png" alt="" class="fveg fveg-1" />
-          <img src="assets/prod-spinach.png" alt="" class="fveg fveg-2" />
-          <img src="assets/prod-mint.png" alt="" class="fveg fveg-3" />
-          <img src="assets/prod-brinjal.png" alt="" class="fveg fveg-4" />
-          <img src="assets/prod-coriander.png" alt="" class="fveg fveg-5" />
-          <img src="assets/prod-chilli.png" alt="" class="fveg fveg-6" />
-        </div>
-        <div class="footer-glass-veil"></div>
-      </div>
+      <div class="container footer-3d-stage">
+        <div class="footer-wrap" id="footer-card">
+          <span class="footer-liquid-sheen" aria-hidden="true"></span>
+          <span class="footer-heavy-caustic" aria-hidden="true"></span>
 
-      <div class="container footer-wrap">
-        <div class="footer-grid">
+          <div class="footer-grid">
           <!-- Brand + App Store / Play Store Buttons -->
           <div class="footer-brand-col">
             <a href="#top" class="brand footer-brand">
@@ -482,12 +474,13 @@
           </div>
         </div>
 
-        <div class="footer-bottom">
-          <span>© 2026 Verdant Vision • Grown on Chennai terraces</span>
-          <div class="footer-legal">
-            <a href="#top">Privacy</a>
-            <a href="#top">Terms</a>
-            <a href="https://verdantvision.vercel.app/?intent=support" data-app-link="support">Support</a>
+          <div class="footer-bottom">
+            <span>© 2026 Verdant Vision • Grown on Chennai terraces</span>
+            <div class="footer-legal">
+              <a href="#top">Privacy</a>
+              <a href="#top">Terms</a>
+              <a href="https://verdantvision.vercel.app/?intent=support" data-app-link="support">Support</a>
+            </div>
           </div>
         </div>
       </div>

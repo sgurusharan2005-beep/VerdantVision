@@ -13,7 +13,7 @@ import { CartIcon, SproutIcon, AlertCircleIcon, InfoIcon } from '../common/Icons
 export default function Register({ initialRole = 'buyer', onDone, registrationToken = null, mobile: verifiedMobile = '' }) {
   const { setSession, refreshDB } = useDB();
   const me = useMe();
-  const { closeSheet, showToast } = useUI();
+  const { closeSheet, showToast, showOtpIsland } = useUI();
 
   const [role, setRole] = useState(initialRole);
   const [step, setStep] = useState(1); // 1: form, 2: OTP
@@ -68,6 +68,9 @@ export default function Register({ initialRole = 'buyer', onDone, registrationTo
       }
       const res = await api.sendOtp(mobile.trim());
       setDemoOtp(res.devCode || '');
+      if (res.devCode) {
+        showOtpIsland(res.devCode, mobile.trim(), (code) => setEnteredOtp(code));
+      }
       setStep(2);
     } catch (e2) {
       setErr(e2.message || 'Could not continue');

@@ -119,7 +119,7 @@ const schema = z.object({
   if (!c.DATABASE_URL) bad('DATABASE_URL', 'required in production');
   if (c.JWT_SECRET.length < 32 || /change-me|local-dev/i.test(c.JWT_SECRET)) bad('JWT_SECRET', 'use a random value of 32+ characters in production (openssl rand -base64 48)');
   if (c.OTP_SECRET.length < 32 || /change-me|local-dev/i.test(c.OTP_SECRET)) bad('OTP_SECRET', 'use a random value of 32+ characters in production');
-  if (c.OTP_DEV_ECHO) bad('OTP_DEV_ECHO', 'must be false in production');
+  if (c.OTP_DEV_ECHO && !c.ALLOW_DEMO_IN_PRODUCTION) bad('OTP_DEV_ECHO', 'must be false in production (unless ALLOW_DEMO_IN_PRODUCTION=true)');
   if (c.DEMO_LOGIN && !c.ALLOW_DEMO_IN_PRODUCTION) bad('DEMO_LOGIN', 'signs in without an OTP; never enable it in production');
   if (!c.CORS_ORIGINS.length || c.CORS_ORIGINS.includes('*')) bad('CORS_ORIGINS', 'list the exact frontend origins in production');
   if (!c.ALLOW_DEMO_IN_PRODUCTION) {

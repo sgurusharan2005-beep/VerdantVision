@@ -7,7 +7,7 @@ import { LightningIcon, AlertCircleIcon, InfoIcon } from '../common/Icons';
 
 export default function Login({ onDone }) {
   const { db, setSession, refreshDB } = useDB();
-  const { closeSheet, openSheet, showToast } = useUI();
+  const { closeSheet, openSheet, showToast, showOtpIsland } = useUI();
 
   const [mobile, setMobile] = useState('');
   const [step, setStep] = useState(1);
@@ -51,6 +51,9 @@ export default function Login({ onDone }) {
     try {
       const res = await api.sendOtp(clean);
       setDemoOtp(res.devCode || '');
+      if (res.devCode) {
+        showOtpIsland(res.devCode, clean, (code) => setEnteredOtp(code));
+      }
       setStep(2);
     } catch (e2) {
       setErr(e2.message || 'Could not send OTP');

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useDB, useMe, useRole } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { inr, initials } from '../data/store';
+import { isHapticsEnabled, setHapticsEnabled, getHapticTier } from '../utils/haptics';
 import {
   PinIcon,
   SwitchIcon,
@@ -11,6 +12,7 @@ import {
   MessageCircleIcon,
   LogoutIcon,
   SproutIcon,
+  LightningIcon,
 } from '../components/common/Icons';
 
 export default function Profile() {
@@ -21,6 +23,15 @@ export default function Profile() {
   const needsReply = tickets.filter((t) => t.status === 'waiting').length;
   const openRequests = tickets.filter((t) => !['resolved', 'closed'].includes(t.status)).length;
   const { openSheet, showToast } = useUI();
+  const [hapticsOn, setHapticsOn] = useState(isHapticsEnabled);
+  const hapticTier = getHapticTier();
+
+  const handleToggleHaptics = () => {
+    const next = !hapticsOn;
+    setHapticsOn(next);
+    setHapticsEnabled(next);
+    showToast(next ? 'Haptic feedback turned on' : 'Haptic feedback turned off', 'info');
+  };
 
   const handleLogout = async () => {
     await signOut();
@@ -172,6 +183,53 @@ export default function Profile() {
             <small>{me ? me.area : db.session.guestArea || 'Guindy'}, Chennai</small>
           </div>
           <span className="qc-pmenu-arrow">→</span>
+        </button>
+
+        <button
+          type="button"
+          className="qc-pmenu-item"
+          onClick={handleToggleHaptics}
+          role="switch"
+          aria-checked={hapticsOn}
+        >
+          <div className="qc-pmenu-ic"><LightningIcon size={16} color="#15803D" /></div>
+          <div className="qc-pmenu-text">
+            <strong>Haptic Feedback</strong>
+            <small>
+              {hapticsOn
+                ? hapticTier === 'premium'
+                  ? 'On • Crisp linear-actuator taps'
+                  : hapticTier === 'ios-switch'
+                    ? 'On • iOS Taptic feedback'
+                    : 'On • Tactile touch vibration'
+                : 'Off • No touch vibration'}
+            </small>
+          </div>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              width: '40px',
+              height: '22px',
+              padding: '2px',
+              borderRadius: '999px',
+              background: hapticsOn ? '#16A34A' : '#CBD5E1',
+              transition: 'background-color 0.2s ease',
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                width: '18px',
+                height: '18px',
+                borderRadius: '50%',
+                background: '#FFFFFF',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                transform: hapticsOn ? 'translateX(18px)' : 'translateX(0)',
+                transition: 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            />
+          </span>
         </button>
 
         <button

@@ -6,6 +6,7 @@ import TopBar from './components/layout/TopBar';
 import BottomNav from './components/layout/BottomNav';
 import Sheet from './components/layout/Sheet';
 import Toast from './components/layout/Toast';
+import OtpIsland from './components/layout/OtpIsland';
 import LaunchLoader from './components/layout/LaunchLoader';
 import SwitchWorkspaceOverlay from './components/layout/SwitchWorkspaceOverlay';
 import { SwitchIcon } from './components/common/Icons';
@@ -185,6 +186,9 @@ export default function App() {
 
       {/* Global Toast Notifications Container */}
       <Toast />
+
+      {/* Watery Dynamic Island Demo OTP Drop-Down */}
+      <OtpIsland />
 
       {/* Switching Role GSAP Animated Overlay */}
       {switchTarget && (

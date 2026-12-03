@@ -571,41 +571,44 @@ img {
   100% { transform: translateY(1px) rotate(0.4deg); }
 }
 
-/* Real PNG Vegetables Fully Filling the Cart (Driven by Spring Physics in JS) */
+/* Real PNG Vegetables: Lush Peeking Top + Grounded Inside Basket (Never Pokes Out Bottom) */
 .cart-veggies {
   position: absolute;
-  left: 72px;
-  top: 22px;
+  left: 74px;
+  top: 26px;
   width: 252px;
-  height: 185px;
+  height: 180px;
   pointer-events: none;
   z-index: 2;
+  /* Open at the top so veggies peek out freely; clipped at basket sides & floor */
+  clip-path: polygon(-15% -35%, 115% -35%, 89% 99%, 11% 99%);
 }
 
 .veg-png {
   position: absolute;
   object-fit: contain;
-  filter: drop-shadow(0 6px 8px rgba(15, 41, 26, 0.2));
+  filter: drop-shadow(0 6px 7px rgba(12, 32, 18, 0.24));
   transform-origin: center bottom;
   will-change: transform;
 }
 
-.veg-keerai   { width: 98px; left: 4px;   top: 8px;   z-index: 1; }
-.veg-spinach  { width: 96px; left: 56px;  top: 0px;   z-index: 1; }
-.veg-coriander{ width: 94px; left: 118px; top: 2px;   z-index: 1; }
-.veg-lettuce  { width: 92px; left: 152px; top: 18px;  z-index: 2; }
-.veg-curry    { width: 80px; left: 168px; top: 44px;  z-index: 2; }
+/* Peeking Over the Basket Rim (Classic Lush Silhouette) */
+.veg-keerai   { width: 96px; left: 6px;   top: 10px;  z-index: 1; }
+.veg-spinach  { width: 96px; left: 56px;  top: 2px;   z-index: 1; }
+.veg-coriander{ width: 94px; left: 118px; top: 4px;   z-index: 1; }
+.veg-lettuce  { width: 90px; left: 152px; top: 18px;  z-index: 2; }
+.veg-curry    { width: 78px; left: 168px; top: 42px;  z-index: 2; }
+.veg-mint     { width: 68px; left: 74px;  top: 38px;  z-index: 5; }
+.veg-tomato   { width: 72px; left: 18px;  top: 50px;  z-index: 5; }
+.veg-brinjal  { width: 80px; left: 144px; top: 56px;  z-index: 3; }
 
-.veg-potato   { width: 76px; left: 26px;  top: 72px;  z-index: 3; }
-.veg-brinjal  { width: 82px; left: 142px; top: 56px;  z-index: 3; }
-.veg-guava    { width: 74px; left: 88px;  top: 64px;  z-index: 3; }
-.veg-cucumber { width: 86px; left: 54px;  top: 96px;  z-index: 4; }
-
-.veg-tomato   { width: 72px; left: 18px;  top: 46px;  z-index: 5; }
-.veg-tomato-2 { width: 64px; left: 118px; top: 96px;  z-index: 5; }
-.veg-mint     { width: 68px; left: 74px;  top: 32px;  z-index: 5; }
-.veg-lemon    { width: 56px; left: 164px; top: 94px;  z-index: 6; }
-.veg-chilli   { width: 58px; left: 114px; top: 58px;  z-index: 6; }
+/* Grounded Inside Basket (Seated Cleanly on the Floor) */
+.veg-guava    { width: 72px; left: 88px;  top: 74px;  z-index: 3; }
+.veg-chilli   { width: 56px; left: 116px; top: 68px;  z-index: 6; }
+.veg-potato   { width: 74px; left: 32px;  top: 96px;  z-index: 4; }
+.veg-cucumber { width: 76px; left: 78px;  top: 98px;  z-index: 4; }
+.veg-tomato-2 { width: 64px; left: 132px; top: 104px; z-index: 5; }
+.veg-lemon    { width: 54px; left: 168px; top: 108px; z-index: 6; }
 
 /* Cart SVG Frame (Foreground Basket Overlay + Handle + Spinning Wheels) */
 .cart-svg {
@@ -974,96 +977,118 @@ img {
   color: var(--vv-ink-2);
 }
 
-/* ---- Footer with Animated Terrace Garden & Vegetables ---- */
+/* ---- Minimal 3D Liquid-Glass Footer ---- */
 .footer {
   position: relative;
   overflow: hidden;
-  min-height: 430px;
-  padding: 76px 0 34px;
-  color: #ffffff;
-  background: #0c2215;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-  display: flex;
-  align-items: flex-end;
+  padding: 64px 0 44px;
+  color: #f4faf5;
+  background:
+    radial-gradient(680px 280px at 80% 15%, rgba(38, 165, 65, 0.20), transparent 70%),
+    radial-gradient(560px 260px at 15% 85%, rgba(245, 158, 11, 0.10), transparent 70%),
+    linear-gradient(180deg, #0b1e13 0%, #0f291a 55%, #08160e 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.footer-terrace-bg {
+/* Subtle 3D Perspective Floor */
+.footer-retro-grid {
   position: absolute;
-  inset: 0;
+  left: -10%;
+  right: -10%;
+  bottom: -24%;
+  height: 58%;
   z-index: 0;
   pointer-events: none;
-  overflow: hidden;
-}
-
-.footer-terrace-img {
-  position: absolute;
-  left: -8%;
-  top: -8%;
-  width: 116%;
-  height: 116%;
-  object-fit: cover;
-  object-position: center 54%;
-  opacity: 1;
-  will-change: transform;
-}
-
-.footer-terrace-veggies {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.fveg {
-  position: absolute;
-  object-fit: contain;
-  opacity: 0.94;
-  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+  background-image:
+    linear-gradient(to right, rgba(74, 222, 128, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(74, 222, 128, 0.06) 1px, transparent 1px);
+  background-size: 64px 40px;
+  transform: perspective(600px) rotateX(64deg);
   transform-origin: center bottom;
-  will-change: transform;
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 60%, #000 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 60%, #000 100%);
 }
 
-.fveg-1 { width: 70px; left: 3%;   bottom: 16px; }
-.fveg-2 { width: 84px; left: 16%;  bottom: -4px; }
-.fveg-3 { width: 64px; left: 38%;  bottom: 12px; }
-.fveg-4 { width: 76px; right: 34%; bottom: 8px;  }
-.fveg-5 { width: 82px; right: 16%; bottom: -4px; }
-.fveg-6 { width: 62px; right: 3%;  bottom: 16px; }
-
-.footer-glass-veil {
+/* Subtle 35mm Tarantino Film Grain */
+.footer-film-grain {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(8, 22, 14, 0.08) 0%,
-    rgba(8, 22, 14, 0.16) 55%,
-    rgba(6, 18, 11, 0.34) 100%
-  );
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.055;
+  background-image: radial-gradient(rgba(251, 247, 236, 0.9) 0.7px, transparent 0.7px);
+  background-size: 3px 3px;
+}
+
+.footer-3d-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  perspective: 1150px;
 }
 
 .footer-wrap {
   position: relative;
-  z-index: 2;
   width: 100%;
-  background: rgba(10, 30, 18, 0.66);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 26px;
-  padding: 34px 32px 24px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 20px 44px -16px rgba(0, 0, 0, 0.45);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  transform-style: preserve-3d;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(16, 44, 28, 0.62) 45%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  backdrop-filter: blur(30px) saturate(190%) brightness(1.06);
+  -webkit-backdrop-filter: blur(30px) saturate(190%) brightness(1.06);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 28px;
+  padding: 36px 36px 26px;
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.32),
+    inset 0 -18px 40px rgba(22, 163, 74, 0.16),
+    inset 12px 0 28px rgba(255, 255, 255, 0.08),
+    0 32px 68px -20px rgba(0, 0, 0, 0.62);
+  will-change: transform, opacity, border-radius;
+}
+
+.footer-liquid-sheen {
+  position: absolute;
+  top: -15%;
+  left: 0;
+  width: 36%;
+  height: 130%;
+  background: linear-gradient(
+    108deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.16) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-16deg) translateX(-160%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.footer-heavy-caustic {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 55% 40% at 22% 18%, rgba(255, 255, 255, 0.09), transparent 70%),
+    radial-gradient(ellipse 48% 36% at 82% 84%, rgba(74, 222, 128, 0.10), transparent 72%);
+  pointer-events: none;
+  z-index: 0;
 }
 
 .footer-grid {
   display: grid;
   grid-template-columns: 1.5fr 1fr 1fr 1fr;
   gap: 36px;
-  padding-bottom: 40px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding-bottom: 36px;
+  border-bottom: 1px solid rgba(251, 247, 236, 0.12);
+  transform: translateZ(14px);
 }
 
 .footer-brand-text {
-  color: #ffffff;
+  color: #fbf7ec;
 }
 
 .footer-desc {
@@ -1071,7 +1096,7 @@ img {
   max-width: 340px;
   font-size: 13.5px;
   line-height: 1.6;
-  color: rgba(236, 247, 239, 0.74);
+  color: rgba(251, 247, 236, 0.74);
 }
 
 .store-buttons {
@@ -1087,19 +1112,19 @@ img {
   gap: 10px;
   padding: 9px 15px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(251, 247, 236, 0.08);
   backdrop-filter: blur(14px) saturate(160%);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px -8px rgba(0, 0, 0, 0.4);
-  color: #ffffff;
+  border: 1px solid rgba(251, 247, 236, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 22px -10px rgba(0, 0, 0, 0.5);
+  color: #fbf7ec;
   transition: transform 0.24s var(--ease-snappy), background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .store-btn:hover {
   transform: translateY(-2px);
-  background: rgba(38, 165, 65, 0.28);
-  border-color: rgba(134, 239, 172, 0.5);
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.55);
 }
 
 .store-ic {
@@ -1186,6 +1211,26 @@ img {
     grid-template-columns: 1fr;
     gap: 26px;
   }
+}
+
+/* ---- Scroll Flight Layer (Cart Veggies -> Category Icons) ---- */
+.flight-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  overflow: hidden;
+}
+
+.flight-veg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 14px 18px rgba(15, 41, 26, 0.24));
+  will-change: transform, opacity;
+  opacity: 0;
 }
 
 /* ---- GSAP Scroll Reveal Base ---- */
