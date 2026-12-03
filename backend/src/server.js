@@ -10,6 +10,7 @@ const { default: db, ping } = await import('./db/index.js');
 const { createApp } = await import('./app.js');
 const { startRealtime, stopRealtime } = await import('./realtime/index.js');
 const { startPushOutbox, stopPushOutbox } = await import('./realtime/push-outbox.js');
+const { startInProcessJobs, stopInProcessJobs } = await import('./jobs/index.js');
 
 async function main() {
   try { await ping(); }
@@ -27,6 +28,7 @@ async function main() {
   server.headersTimeout = 66000;
 
   startRealtime();                       // LISTEN for database changes → SSE streams
+  startInProcessJobs(logger);            // automatic photo verification within seconds
   startPushOutbox().catch(err => logger.error({ err }, 'push outbox failed to start'));
 
   let closing = false;
@@ -37,6 +39,7 @@ async function main() {
     const force = setTimeout(() => { logger.error('Forced exit after 25 s'); process.exit(1); }, 25000);
     force.unref();
     stopPushOutbox();
+    stopInProcessJobs();
     // SSE streams never finish on their own: end them so server.close() can complete.
     const realtimeClosed = stopRealtime();
     server.close(async () => {

@@ -5,7 +5,12 @@ import { AREAS, CATALOG } from '../../data/constants';
 import { api, setToken } from '../../api/client';
 import { CartIcon, SproutIcon, AlertCircleIcon, InfoIcon } from '../common/Icons';
 
-export default function Register({ initialRole = 'buyer', onDone }) {
+/* Sign-up and "add a role".
+   • New person: form → OTP by SMS → account created (the server verifies the code).
+   • Came from Login with a number that has no account: the phone is already verified, so
+     `registrationToken` is passed in and the account is created without a second OTP.
+   • Already signed in, adding buyer/seller: no OTP — the session already proves who they are. */
+export default function Register({ initialRole = 'buyer', onDone, registrationToken = null, mobile: verifiedMobile = '' }) {
   const { setSession, refreshDB } = useDB();
   const me = useMe();
   const { closeSheet, showToast } = useUI();
@@ -13,11 +18,11 @@ export default function Register({ initialRole = 'buyer', onDone }) {
   const [role, setRole] = useState(initialRole);
   const [step, setStep] = useState(1); // 1: form, 2: OTP
   const [name, setName] = useState(me?.name || '');
-  const [mobile, setMobile] = useState(me?.mobile || '');
+  const [mobile, setMobile] = useState(me?.mobile || verifiedMobile || '');
   const [email, setEmail] = useState(me?.email || '');
   const [area, setArea] = useState(me?.area || 'Guindy');
   const [supply, setSupply] = useState([]); // [{ name, qty, unit }]
-  const [demoOtp, setDemoOtp] = useState('7849');
+  const [demoOtp, setDemoOtp] = useState(''); // only when the server echoes the code (development)
   const [enteredOtp, setEnteredOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -47,14 +52,38 @@ export default function Register({ initialRole = 'buyer', onDone }) {
     setBusy(true);
     setErr('');
     try {
+      if (me) {
+        // Signed in already: adding a role needs no OTP (the server doesn't ask for one either).
+        await api.enableRole({ role, name: name.trim(), email: email.trim(), area, supply });
+        setSession({ role });
+        await refreshDB();
+        showToast(`Account updated! You are now set up as ${role}.`, 'success');
+        if (onDone) onDone();
+        closeSheet();
+        return;
+      }
+      if (registrationToken) {
+        await finishRegistration(registrationToken); // phone verified in Login
+        return;
+      }
       const res = await api.sendOtp(mobile.trim());
-      setDemoOtp(res.devCode || '1234');
+      setDemoOtp(res.devCode || '');
       setStep(2);
     } catch (e2) {
-      setErr(e2.message || 'Could not send OTP');
+      setErr(e2.message || 'Could not continue');
     } finally {
       setBusy(false);
     }
+  };
+
+  const finishRegistration = async (token) => {
+    const reg = await api.registerUser({ registrationToken: token, name: name.trim(), email: email.trim(), area, role, supply });
+    setToken(reg.session.accessToken);
+    setSession({ userId: reg.user.id, role });
+    await refreshDB();
+    showToast(`Welcome to Verdant Vision, ${reg.user.name}!`, 'success');
+    if (onDone) onDone();
+    closeSheet();
   };
 
   const handleVerifyOtp = async (e) => {
@@ -62,42 +91,20 @@ export default function Register({ initialRole = 'buyer', onDone }) {
     setBusy(true);
     setErr('');
     try {
-      if (me) {
-        if (enteredOtp !== demoOtp && enteredOtp !== '1234') {
-          setErr(`Invalid code. Demo OTP is ${demoOtp}`);
-          setBusy(false);
-          return;
-        }
-        await api.enableRole({ role, name: name.trim(), email: email.trim(), area, supply });
-        setSession({ role });
+      const ver = await api.verifyOtp(mobile.trim(), enteredOtp.trim());
+      if (ver.status === 'signed_in') {
+        // This number already has an account: sign in instead of creating a duplicate.
+        setToken(ver.session.accessToken);
+        setSession({ userId: ver.user.id, role: ver.user.roles?.[role] ? role : (ver.user.roles?.buyer ? 'buyer' : 'seller') });
         await refreshDB();
-        showToast(`Account updated! You are now set up as ${role}.`, 'success');
+        showToast(`Welcome back, ${ver.user.name}!`, 'success');
+        if (onDone) onDone();
+        closeSheet();
       } else {
-        const ver = await api.verifyOtp(mobile.trim(), enteredOtp.trim());
-        if (ver.status === 'signed_in') {
-          setToken(ver.session.accessToken);
-          setSession({ userId: ver.user.id, role: ver.user.roles?.[role] ? role : (ver.user.roles?.buyer ? 'buyer' : 'seller') });
-          await refreshDB();
-          showToast(`Welcome back, ${ver.user.name}!`, 'success');
-        } else {
-          const reg = await api.registerUser({
-            registrationToken: ver.registrationToken,
-            name: name.trim(),
-            email: email.trim(),
-            area,
-            role,
-            supply
-          });
-          setToken(reg.session.accessToken);
-          setSession({ userId: reg.user.id, role });
-          await refreshDB();
-          showToast(`Welcome to Verdant Vision, ${reg.user.name}!`, 'success');
-        }
+        await finishRegistration(ver.registrationToken);
       }
-      if (onDone) onDone();
-      closeSheet();
     } catch (e2) {
-      setErr(e2.message || `Invalid code. Demo OTP is ${demoOtp}`);
+      setErr(e2.message || 'Invalid code. Check the SMS and try again.');
     } finally {
       setBusy(false);
     }
@@ -167,6 +174,7 @@ export default function Register({ initialRole = 'buyer', onDone }) {
                   maxLength={10}
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
+                  readOnly={!!me || !!registrationToken}
                   required
                 />
               </div>
@@ -246,13 +254,16 @@ export default function Register({ initialRole = 'buyer', onDone }) {
             )}
 
             <button type="submit" className="btn btn-primary btn-block">
-              Continue with OTP
+              {busy ? 'Please wait…' : me ? `Add ${role} role` : registrationToken ? 'Create account' : 'Continue with OTP'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp}>
             <div className="banner banner-info" style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <InfoIcon size={16} color="#0284C7" /> Demo OTP sent to <strong>+91 {mobile}</strong>: Use code <strong>{demoOtp}</strong>
+              <InfoIcon size={16} color="#0284C7" />
+              {demoOtp
+                ? <span>Demo OTP sent to <strong>+91 {mobile}</strong>: Use code <strong>{demoOtp}</strong></span>
+                : <span>We sent a 4-digit code by SMS to <strong>+91 {mobile}</strong>.</span>}
             </div>
 
             {err && (

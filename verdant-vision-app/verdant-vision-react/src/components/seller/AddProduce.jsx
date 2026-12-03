@@ -14,6 +14,9 @@ export default function AddProduce() {
   const { closeSheet, showToast } = useUI();
 
   const [step, setStep] = useState(1); // 1: details, 2: verifying, 3: price & slots, 4: done
+  const [published, setPublished] = useState(null); // the listing as the server saved it
+  // First listing of a new grower waits for photo verification (automatic, or by our team).
+  const awaitingReview = published?.status === 'pending';
 
   // Form state
   const [selectedCatalog, setSelectedCatalog] = useState(CATALOG[0]);
@@ -151,8 +154,11 @@ export default function AddProduce() {
         methods: selectedMethods,
       });
       await refreshDB();
+      setPublished(created);
       setStep(4);
-      showToast(`Published ${created.name} to marketplace!`, 'success');
+      showToast(created.status === 'pending'
+        ? `${created.name} sent for photo verification`
+        : `Published ${created.name} to marketplace!`, 'success');
     } catch (err) {
       showToast(err.message || 'Could not publish listing', 'error');
     }
@@ -326,8 +332,8 @@ export default function AddProduce() {
                   <span>₹</span>
                   <input
                     type="number"
-                    min="5"
-                    step="5"
+                    min="1"
+                    step="0.5"
                     className="input"
                     value={price}
                     onChange={(e) => setPrice(Number(e.target.value))}
@@ -438,10 +444,12 @@ export default function AddProduce() {
               <SproutIcon size={56} color="#26A541" />
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '6px' }}>
-              {customName} is Live!
+              {awaitingReview ? `${customName} submitted for verification` : `${customName} is Live!`}
             </h3>
             <p style={{ color: 'var(--muted)', fontSize: '13.5px', marginBottom: '20px' }}>
-              Your neighbours in {me?.area || 'Chennai'} can now view and request deals for your harvest.
+              {awaitingReview
+                ? "We're checking your photos. You'll get a notification the moment it goes live — usually within a minute."
+                : `Your neighbours in ${me?.area || 'Chennai'} can now view and request deals for your harvest.`}
             </p>
 
             <button

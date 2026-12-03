@@ -31,6 +31,9 @@ const cropDTO = c => ({ id: c.id, userId: c.userId, name: c.name, stage: c.stage
 
 r.get('/bootstrap', optionalUser, async (req, res) => {
   const me = req.user && req.user.status === 'active' ? req.user : null;
+  // A suspended person sees the public catalogue, plus why they are suspended and their support
+  // tickets, so they can appeal from the app (the ticket endpoints allow suspended users).
+  const suspended = req.user && req.user.status === 'blocked' ? req.user : null;
   if (me?.isSeller) await settleAutoVerify(me.id);
   const [products, deals, posts] = await Promise.all([
     db('products as p').join('users as s', 's.id', 'p.sellerId')
@@ -48,7 +51,7 @@ r.get('/bootstrap', optionalUser, async (req, res) => {
     me ? db('crops').where({ userId: me.id }).orderBy('createdAt') : [],
     me ? db('carts').where({ userId: me.id }).first('items') : null,
     me && posts.length ? db('post_likes').where({ userId: me.id }).whereIn('postId', posts.map(p => p.id)).select('postId') : [],
-    me ? db('tickets').where({ userId: me.id }).orderBy('updatedAt', 'desc').limit(50) : []
+    (me || suspended) ? db('tickets').where({ userId: (me || suspended).id }).orderBy('updatedAt', 'desc').limit(50) : []
   ]);
   // People the screens need to show: sellers of listed produce + my deal counterparties. Public fields only.
   const ids = new Set([...products.map(p => p.sellerId), ...deals.flatMap(d => [d.buyerId, d.sellerId])]);
@@ -70,7 +73,8 @@ r.get('/bootstrap', optionalUser, async (req, res) => {
     crops: crops.map(cropDTO),
     carts: me ? { [me.id]: cart?.items || [] } : {},
     settings: await getRules(db),
-    features: { demoLogin: config.DEMO_LOGIN, payments: payments().name }
+    features: { demoLogin: config.DEMO_LOGIN, payments: payments().name },
+    ...(suspended ? { suspended: { name: suspended.name, reason: suspended.blockReason || null, at: suspended.blockedAt || null } } : {})
   } });
 });
 

@@ -5,7 +5,7 @@ import { inr } from '../../data/store';
 import { ProduceGraphic, HeartIcon, CrossIcon } from '../common/Icons';
 
 export default function WishlistSheet() {
-  const { db, setDB } = useDB();
+  const { db, syncCart } = useDB();
   const { closeSheet, openSheet, showToast } = useUI();
 
   const readFavs = () => {
@@ -48,13 +48,7 @@ export default function WishlistSheet() {
         )
       : [...currentCart, { productId: product.id, qty: 1 }];
 
-    setDB({
-      ...db,
-      carts: {
-        ...(db.carts || {}),
-        [cartKey]: updated,
-      },
-    });
+    syncCart(updated); // local + server cart, so it survives live refreshes and other devices
     showToast(`Added ${product.name} to basket`, 'success');
   };
 

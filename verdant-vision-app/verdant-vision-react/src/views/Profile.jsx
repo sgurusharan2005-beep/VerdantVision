@@ -134,12 +134,13 @@ export default function Profile() {
           <div className="qc-wallet-cell">
             <span className="qc-wallet-label">01 / BUYER WALLET</span>
             <div className="qc-wallet-amt">{inr(me.buyerWallet)}</div>
+            {/* A wallet can only be topped up once that role is on (the server refuses otherwise). */}
             <button
               type="button"
               className="qc-wallet-action"
-              onClick={() => openSheet('TOP_UP', { wallet: 'buyer' })}
+              onClick={() => (me.roles?.buyer ? openSheet('TOP_UP', { wallet: 'buyer' }) : openSheet('REGISTER', { initialRole: 'buyer' }))}
             >
-              + Add Funds
+              {me.roles?.buyer ? '+ Add Funds' : 'Start buying →'}
             </button>
           </div>
 
@@ -149,9 +150,9 @@ export default function Profile() {
             <button
               type="button"
               className="qc-wallet-action"
-              onClick={() => openSheet('TOP_UP', { wallet: 'seller' })}
+              onClick={() => (me.roles?.seller ? openSheet('TOP_UP', { wallet: 'seller' }) : openSheet('REGISTER', { initialRole: 'seller' }))}
             >
-              + Top Up
+              {me.roles?.seller ? '+ Top Up' : 'Start selling →'}
             </button>
           </div>
         </section>

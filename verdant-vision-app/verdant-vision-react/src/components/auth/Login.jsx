@@ -11,7 +11,7 @@ export default function Login({ onDone }) {
 
   const [mobile, setMobile] = useState('');
   const [step, setStep] = useState(1);
-  const [demoOtp, setDemoOtp] = useState('1234');
+  const [demoOtp, setDemoOtp] = useState(''); // only when the server echoes the code (development)
   const [enteredOtp, setEnteredOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -50,7 +50,7 @@ export default function Login({ onDone }) {
     setErr('');
     try {
       const res = await api.sendOtp(clean);
-      setDemoOtp(res.devCode || '1234');
+      setDemoOtp(res.devCode || '');
       setStep(2);
     } catch (e2) {
       setErr(e2.message || 'Could not send OTP');
@@ -67,8 +67,9 @@ export default function Login({ onDone }) {
       const clean = mobile.trim().replace(/\D/g, '');
       const res = await api.verifyOtp(clean, enteredOtp.trim());
       if (res.status === 'needs_registration') {
-        setErr('No account found with this number. Please create an account.');
-        setBusy(false);
+        // The phone is verified now: carry that into sign-up instead of asking for a second OTP.
+        showToast('New number — finish creating your account', 'info');
+        openSheet('REGISTER', { registrationToken: res.registrationToken, mobile: clean, onDone });
         return;
       }
       setToken(res.session.accessToken);
@@ -81,7 +82,7 @@ export default function Login({ onDone }) {
       if (onDone) onDone();
       closeSheet();
     } catch (e2) {
-      setErr(e2.message || `Invalid code. Demo OTP is ${demoOtp}`);
+      setErr(e2.message || 'Invalid code. Check the SMS and try again.');
     } finally {
       setBusy(false);
     }
@@ -174,7 +175,10 @@ export default function Login({ onDone }) {
         ) : (
           <form onSubmit={handleVerifyOtp}>
             <div className="banner banner-info" style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <InfoIcon size={16} color="#0284C7" /> Demo OTP for <strong>+91 {mobile}</strong>: Use code <strong>{demoOtp}</strong>
+              <InfoIcon size={16} color="#0284C7" />
+              {demoOtp
+                ? <span>Demo OTP for <strong>+91 {mobile}</strong>: Use code <strong>{demoOtp}</strong></span>
+                : <span>We sent a 4-digit code by SMS to <strong>+91 {mobile}</strong>.</span>}
             </div>
 
             {err && (

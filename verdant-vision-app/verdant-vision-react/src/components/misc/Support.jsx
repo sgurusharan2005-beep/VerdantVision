@@ -41,7 +41,7 @@ function StatusBadge({ status }) {
 }
 
 /* ---------------- New request ---------------- */
-function NewRequest({ dealId: presetDeal, onCreated, onBack }) {
+function NewRequest({ dealId: presetDeal, appeal = false, onCreated, onBack }) {
   const { db, refreshDB } = useDB();
   const me = useMe();
   const role = useRole();
@@ -51,9 +51,9 @@ function NewRequest({ dealId: presetDeal, onCreated, onBack }) {
     () => (db.deals || []).filter((d) => d.buyerId === me?.id || d.sellerId === me?.id),
     [db.deals, me?.id]
   );
-  const [topicId, setTopicId] = useState(presetDeal ? 'deal' : null);
+  const [topicId, setTopicId] = useState(presetDeal ? 'deal' : appeal ? 'account' : null);
   const topic = TOPICS.find((t) => t.id === topicId);
-  const [reason, setReason] = useState(presetDeal ? 'Quality issue' : '');
+  const [reason, setReason] = useState(presetDeal ? 'Quality issue' : appeal ? 'Account suspended' : '');
   const [dealId, setDealId] = useState(presetDeal || myDeals[0]?.id || '');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
@@ -233,17 +233,19 @@ function Thread({ ticket, onBack }) {
 }
 
 /* ---------------- Sheet ---------------- */
-export default function Support({ dealId = null, ticketId = null }) {
+export default function Support({ dealId = null, ticketId = null, appeal = false }) {
   const { db } = useDB();
   const me = useMe();
   const { closeSheet, openSheet } = useUI();
-  const [view, setView] = useState(dealId ? 'new' : ticketId ? `t:${ticketId}` : 'list');
+  const [view, setView] = useState(dealId || appeal ? 'new' : ticketId ? `t:${ticketId}` : 'list');
+  // Suspended accounts are signed in but have no `me` in the app data; they may still contact support.
+  const canContact = !!me || !!db.suspended;
 
   const tickets = db.tickets || [];
   const open = view.startsWith('t:') ? tickets.find((t) => t.id === view.slice(2)) : null;
 
   let body;
-  if (!me) {
+  if (!canContact) {
     body = (
       <div className="empty">
         <div className="empty-title">Sign in to contact support</div>
@@ -252,7 +254,7 @@ export default function Support({ dealId = null, ticketId = null }) {
       </div>
     );
   } else if (view === 'new') {
-    body = <NewRequest dealId={dealId} onCreated={(id) => setView(`t:${id}`)} onBack={() => (dealId ? closeSheet() : setView('list'))} />;
+    body = <NewRequest dealId={dealId} appeal={appeal} onCreated={(id) => setView(`t:${id}`)} onBack={() => (dealId || appeal ? closeSheet() : setView('list'))} />;
   } else if (open) {
     body = <Thread ticket={open} onBack={() => setView('list')} />;
   } else {

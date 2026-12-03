@@ -9,7 +9,7 @@ export default function FilterSheet({ filters, onApply }) {
   const { closeSheet } = useUI();
 
   const [cat, setCat] = useState(filters.cat || 'all');
-  const [maxPrice, setMaxPrice] = useState(filters.maxPrice || 200);
+  const [maxPrice, setMaxPrice] = useState(filters.maxPrice || 250);
   const [radius, setRadius] = useState(filters.radius || 0); // 0 = all, 5, 10
   const [slot, setSlot] = useState(filters.slot || 'all');
   const [minRating, setMinRating] = useState(filters.minRating || 0);
@@ -82,7 +82,7 @@ export default function FilterSheet({ filters, onApply }) {
         <div className="qc-2d-filter-sec">
           <div className="qc-2d-filter-row">
             <span className="qc-2d-lbl">Max Price</span>
-            <span className="qc-pbadge solid">Up to {inr(maxPrice)}</span>
+            <span className="qc-pbadge solid">{maxPrice >= 250 ? 'Any price' : `Up to ${inr(maxPrice)}`}</span>
           </div>
           <div className="qc-2d-range-wrap">
             <input
@@ -97,7 +97,7 @@ export default function FilterSheet({ filters, onApply }) {
             <div className="qc-2d-range-scale">
               <span>{inr(20)}</span>
               <span>{inr(125)}</span>
-              <span>{inr(250)}</span>
+              <span>Any</span>
             </div>
           </div>
         </div>

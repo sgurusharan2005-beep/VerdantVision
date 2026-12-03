@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useDB, useMe, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import {
@@ -19,9 +19,14 @@ export default function DealDetail({ deal }) {
 
   const [liveDeal, setLiveDeal] = useState(null);
 
-  // Fresh deal reference from db, enriched with /v1/deals/:id (which includes accepted seller contact)
+  // The deal itself always comes from the live store (refreshed on every realtime change).
+  // /v1/deals/:id is used only for the counterparty contact details it adds after acceptance —
+  // taking its other fields would freeze rating, review and messages at the moment it was fetched.
   const storeDeal = db.deals.find((d) => d.id === deal.id) || deal;
-  const currentDeal = liveDeal && liveDeal.id === storeDeal.id ? { ...storeDeal, ...liveDeal } : storeDeal;
+  // Memoised: effects below depend on it, and a new object every render would loop them.
+  const currentDeal = useMemo(() => (liveDeal && liveDeal.id === storeDeal.id
+    ? { ...storeDeal, ...(liveDeal.buyer ? { buyer: liveDeal.buyer } : {}), ...(liveDeal.seller ? { seller: liveDeal.seller } : {}) }
+    : storeDeal), [storeDeal, liveDeal]);
   const isBuyer = me?.id === currentDeal.buyerId;
   const isSeller = me?.id === currentDeal.sellerId;
 
@@ -61,7 +66,7 @@ export default function DealDetail({ deal }) {
       if (left <= 0) clearInterval(interval);
     }, 1000);
     return () => clearInterval(interval);
-  }, [currentDeal, rules.CANCEL_WINDOW]);
+  }, [currentDeal.createdAt, currentDeal.status, rules.CANCEL_WINDOW]);
 
   const canCancel = timeLeft > 0 && (currentDeal.status === 'pending' || currentDeal.status === 'accepted');
 

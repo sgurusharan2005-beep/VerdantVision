@@ -35,3 +35,18 @@ export async function runJob(name) {
   const result = await fn();
   return { job: name, ms: Date.now() - started, result };
 }
+
+/* In-process ticker for the time-critical job. Automatic photo verification is due ~5 s after a
+   grower submits; without this, a listing would wait for the external scheduler (≤1 min) or for
+   the grower to reopen the app, and buyers wouldn't see it. settleAutoVerify locks each row and
+   re-checks its status, so any number of instances (plus the scheduled job) can run it safely. */
+let ticker = null, busy = false;
+export function startInProcessJobs(log) {
+  ticker = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try { await settleAutoVerify(); } catch (err) { log?.warn({ err: { message: err.message } }, 'auto-verify tick failed'); } finally { busy = false; }
+  }, 2000);
+  ticker.unref();
+}
+export const stopInProcessJobs = () => clearInterval(ticker);

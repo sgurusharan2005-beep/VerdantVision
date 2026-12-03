@@ -120,6 +120,20 @@ export default function App() {
         }}
       />
 
+      {/* Suspended account: say why, and let them appeal (the API allows support tickets) */}
+      {db?.suspended && (
+        <div className="banner banner-warn" role="alert" style={{ margin: '10px 12px 0', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: '200px', fontSize: '13px' }}>
+            <strong>Your account is suspended.</strong>{' '}
+            {db.suspended.reason ? `Reason: ${db.suspended.reason}. ` : ''}
+            You can still browse, but buying and selling are paused.
+          </div>
+          <button type="button" className="btn btn-primary" style={{ padding: '8px 14px', fontSize: '13px' }} onClick={() => openSheet('SUPPORT', { appeal: true })}>
+            Appeal to support
+          </button>
+        </div>
+      )}
+
       {/* Main Content Area */}
       <main>
         {renderView()}

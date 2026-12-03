@@ -188,3 +188,18 @@ test('declined and cancelled orders refund the buyer and release stock', async (
   assert.equal((await db('products').where({ id: p.id }).first()).qty, 4, 'stock released');
   assert.equal((await balances(buyer.user.id)).buyerWallet, 19, 'buyer cancel: ₹1 back');
 });
+
+test('a suspended customer sees why and can still appeal through support', async () => {
+  const staff2 = await createAdmin('super_admin');
+  const u = await signUp();
+  await api().post(`/v1/admin/users/${u.user.id}/suspend`).set(auth(staff2.token)).send({ reason: 'Fake or misleading listings', note: 'test' }).expect(200);
+  const boot = (await api().get('/v1/bootstrap').set(auth(u.token)).expect(200)).body.data;
+  assert.equal(boot.me, null, 'no account data while suspended');
+  assert.match(boot.suspended.reason, /Fake or misleading listings/);
+  await api().post('/v1/deals').set(auth(u.token)).send({ items: [{ productId: 'p_x', qty: 1 }] }).expect(403);
+  const t = (await api().post('/v1/tickets').set(auth(u.token)).send({ type: 'account', reason: 'Account suspended', details: 'Please review, it was a mistake.' }).expect(201)).body.data;
+  assert.ok((await api().get('/v1/bootstrap').set(auth(u.token))).body.data.tickets.some(x => x.id === t.id), 'appeal visible to them');
+  await api().post(`/v1/admin/users/${u.user.id}/reinstate`).set(auth(staff2.token)).send({}).expect(204);
+  const after = (await api().get('/v1/bootstrap').set(auth(u.token)).expect(200)).body.data;
+  assert.ok(after.me && !after.suspended, 'reinstated: back to normal');
+});

@@ -183,7 +183,7 @@ export default function BuyerHome({ searchQuery = '' }) {
   // Filters state
   const [filters, setFilters] = useState({
     cat: 'all',
-    maxPrice: 200,
+    maxPrice: 250, // 250 = the slider's top = any price (no listing hidden by default)
     radius: 0, // 0 = all, 5, 10
     slot: 'all',
     minRating: 0,
@@ -222,17 +222,17 @@ export default function BuyerHome({ searchQuery = '' }) {
     return () => window.removeEventListener('vv-favs-changed', syncFavs);
   }, []);
 
+  // Side effects stay outside the state updater: React may run updaters during render (and twice
+  // in StrictMode), and the event makes other components (top bar badge) set their own state.
   const toggleFav = (productId) => {
-    setFavs((prev) => {
-      const next = prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId];
-      try {
-        localStorage.setItem('vv_favs', JSON.stringify(next));
-        window.dispatchEvent(new Event('vv-favs-changed'));
-      } catch {}
-      return next;
-    });
+    const next = favs.includes(productId)
+      ? favs.filter((id) => id !== productId)
+      : [...favs, productId];
+    setFavs(next);
+    try {
+      localStorage.setItem('vv_favs', JSON.stringify(next));
+    } catch {}
+    window.dispatchEvent(new Event('vv-favs-changed'));
   };
 
   // Filter and sort products
@@ -588,7 +588,7 @@ export default function BuyerHome({ searchQuery = '' }) {
             className="qc-reset-btn"
             onClick={() => {
               setSelectedCat('all');
-              setFilters({ cat: 'all', maxPrice: 200, radius: 0, slot: 'all', minRating: 0, sort: 'dist' });
+              setFilters({ cat: 'all', maxPrice: 250, radius: 0, slot: 'all', minRating: 0, sort: 'dist' });
             }}
           >
             Reset All Filters

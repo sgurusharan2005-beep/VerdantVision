@@ -35,6 +35,7 @@ function reducer(state, action) {
         db: {
           ...state.db,
           ...action.data,
+          suspended: action.data.suspended || null, // present only while the signed-in account is suspended
           session: {
             ...prevSession,
             userId: me?.id || null,
