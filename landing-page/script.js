@@ -79,6 +79,14 @@
       });
     }
 
+    // Map cart physics bodies by data-veg so returning vegetables physically plop & bounce in the basket
+    const bodyByVeg = {};
+    bodies.forEach((b) => {
+      const k = b.el.getAttribute('data-veg');
+      if (k) bodyByVeg[k] = b;
+    });
+    window.__vvCartBodyByVeg = bodyByVeg;
+
     const tick = (now) => {
       const dt = Math.min(0.032, (now - lastTime) / 1000);
       lastTime = now;
@@ -116,9 +124,10 @@
         b.x += b.vx * dt;
         b.ang += b.va * dt;
 
-        if (b.y > 5) {
-          b.y = 5;
-          b.vy = -b.vy * 0.32;
+        // Basket floor constraint so veggies stay grounded on the basket bottom
+        if (b.y > 2) {
+          b.y = 2;
+          b.vy = -b.vy * 0.28;
         }
 
         b.el.style.transform = `translate3d(${b.x.toFixed(2)}px, ${b.y.toFixed(2)}px, 0) rotate(${(b.baseRot + b.ang).toFixed(2)}deg)`;
@@ -248,21 +257,150 @@
       .from('.hero-metrics > div', { y: 12, opacity: 0, stagger: 0.08, duration: 0.45 }, '-=0.35')
       .from('.hero-stage', { scale: 0.94, y: 18, opacity: 0, duration: 0.75, ease: 'elastic.out(1, 0.78)' }, '-=0.65');
 
-    // ScrollTrigger liquid reveals for sections below
+    // ScrollTrigger: Real PNG Vegetables Fly Out of Hero Cart & Land in Category Icons
     if (ScrollTrigger) {
-      gsap.from('.produce-chip', {
-        y: 22,
-        scale: 0.9,
-        opacity: 0,
-        duration: 0.6,
-        stagger: { each: 0.055, from: 'start' },
-        ease: 'back.out(1.45)',
-        clearProps: 'transform',
-        scrollTrigger: {
-          trigger: '.produce-strip',
-          start: 'top 84%',
-          once: true,
+      const flightLayer = document.createElement('div');
+      flightLayer.className = 'flight-layer';
+      flightLayer.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(flightLayer);
+
+      const pairs = [];
+      document.querySelectorAll('.produce-chip[data-veg]').forEach((chip, idx) => {
+        const key = chip.getAttribute('data-veg');
+        const srcEl = document.querySelector(`#cart-veggies .veg-png[data-veg="${key}"]`);
+        const dstImg = chip.querySelector('img');
+        if (!srcEl || !dstImg) return;
+
+        const flyer = document.createElement('img');
+        flyer.src = srcEl.getAttribute('src');
+        flyer.alt = '';
+        flyer.className = 'flight-veg';
+        flightLayer.appendChild(flyer);
+
+        dstImg.style.opacity = '0';
+        pairs.push({
+          key,
+          idx,
+          srcEl,
+          dstImg,
+          flyer,
+          landed: false,
+          baseRot: parseFloat(srcEl.dataset.rot || '0'),
+        });
+      });
+
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      let scrollP = 0;
+      let committedOut = false;
+
+      ScrollTrigger.create({
+        trigger: '.hero',
+        start: 'top top',
+        endTrigger: '#harvest',
+        end: 'top 52%',
+        onUpdate: (self) => {
+          scrollP = self.progress;
+          if (scrollP > 0.26) committedOut = true;
+          else if (scrollP < 0.14) committedOut = false;
         },
+      });
+
+      // Independent spring-physics state per vegetable for fluid momentum both ways
+      pairs.forEach((item) => {
+        item.t = 0;
+        item.vt = 0;
+        item.stiffness = 44 - item.idx * 1.6;
+        item.damping = 11.4;
+        item.inCart = true;
+      });
+
+      gsap.ticker.add((_, deltaMs) => {
+        const dt = Math.min(0.032, deltaMs / 1000);
+        const targetT = committedOut ? 1 : 0;
+        const bodyMap = window.__vvCartBodyByVeg || {};
+
+        pairs.forEach((item) => {
+          const accel = (targetT - item.t) * item.stiffness - item.vt * item.damping;
+          item.vt += accel * dt;
+          item.t += item.vt * dt;
+
+          const clamped = Math.max(0, Math.min(1.04, item.t));
+
+          // Arrived back inside the cart basket -> physically plop & bounce in the cart
+          if (clamped <= 0.012 && targetT === 0) {
+            item.srcEl.style.opacity = '1';
+            item.dstImg.style.opacity = '0';
+            item.flyer.style.opacity = '0';
+            item.landed = false;
+
+            if (!item.inCart) {
+              item.inCart = true;
+              item.t = 0;
+              item.vt = 0;
+              const body = bodyMap[item.key];
+              if (body) {
+                const invMass = 1 / body.mass;
+                body.y = -12;
+                body.vy = 130 * invMass;
+                body.va += (item.idx % 2 === 0 ? 1 : -1) * 90 * invMass;
+              }
+              const rig = document.getElementById('cart-rig');
+              if (rig) {
+                gsap.fromTo(
+                  rig,
+                  { y: 3 },
+                  { y: 0, duration: 0.35, ease: 'elastic.out(1.2, 0.5)', overwrite: 'auto' }
+                );
+              }
+            }
+            return;
+          }
+
+          // Arrived at the category chip -> elastic settle
+          if (clamped >= 0.992 && Math.abs(item.vt) < 0.04 && targetT === 1) {
+            item.srcEl.style.opacity = '0';
+            item.flyer.style.opacity = '0';
+            item.dstImg.style.opacity = '1';
+            item.inCart = false;
+            if (!item.landed) {
+              item.landed = true;
+              gsap.fromTo(
+                item.dstImg,
+                { scale: 1.22, y: -5 },
+                { scale: 1, y: 0, duration: 0.5, ease: 'elastic.out(1.25, 0.48)', clearProps: 'transform' }
+              );
+            }
+            return;
+          }
+
+          // Mid-flight (either launching out or arcing back into the cart)
+          item.inCart = false;
+          item.landed = false;
+          item.srcEl.style.opacity = '0';
+          item.dstImg.style.opacity = '0';
+
+          const sRect = item.srcEl.getBoundingClientRect();
+          const dRect = item.dstImg.getBoundingClientRect();
+
+          const sx = sRect.left + sRect.width / 2;
+          const sy = sRect.top + sRect.height / 2;
+          const dx = dRect.left + dRect.width / 2;
+          const dy = dRect.top + dRect.height / 2;
+
+          const p = Math.max(0, Math.min(1, easeOutCubic(Math.min(1, clamped))));
+          const arcLift = -Math.sin(p * Math.PI) * (76 + (item.idx % 3) * 20);
+          const cx = sx + (dx - sx) * clamped;
+          const cy = sy + (dy - sy) * clamped + arcLift;
+
+          const w = sRect.width + (dRect.width - sRect.width) * p;
+          const h = sRect.height + (dRect.height - sRect.height) * p;
+          const rot = item.baseRot * (1 - p) + Math.sin(p * Math.PI) * (item.idx % 2 === 0 ? 22 : -22);
+
+          item.flyer.style.width = `${w}px`;
+          item.flyer.style.height = `${h}px`;
+          item.flyer.style.opacity = '1';
+          item.flyer.style.transform = `translate3d(${(cx - w / 2).toFixed(1)}px, ${(cy - h / 2).toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg)`;
+        });
       });
 
       gsap.utils.toArray('.section-head.reveal').forEach((head) => {
@@ -358,27 +496,152 @@
       });
     });
 
-    // 35mm Cinematic Terrace Vegetable Garden Drift in Footer (zero edge gap)
-    gsap.to('.footer-terrace-img', {
-      xPercent: -1.5,
-      yPercent: -1.2,
-      scale: 1.03,
-      duration: 14,
-      repeat: -1,
-      yoyo: true,
-      ease: 'sine.inOut',
-    });
+    // Ultra GSAP Heavy Liquid-Glass Footer Formation + Choreographed Stagger
+    const footerEl = document.getElementById('footer');
+    const footerCard = document.getElementById('footer-card');
+    const footerSheen = document.querySelector('.footer-liquid-sheen');
+    const footerCaustic = document.querySelector('.footer-heavy-caustic');
 
-    gsap.utils.toArray('.fveg').forEach((veg, idx) => {
-      gsap.to(veg, {
-        y: -7 - (idx % 3) * 3,
-        rotation: idx % 2 === 0 ? 4.5 : -4.5,
-        duration: 2.4 + (idx % 3) * 0.55,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        delay: idx * 0.22,
+    if (footerEl && footerCard) {
+      if (ScrollTrigger) {
+        const footerTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: footerEl,
+            start: 'top 86%',
+            once: true,
+          },
+        });
+
+        // 1. Card coalesces like heavy liquid glass
+        footerTl
+          .fromTo(
+            footerCard,
+            {
+              y: 54,
+              rotateX: 14,
+              scaleX: 0.88,
+              scaleY: 1.12,
+              borderRadius: '84px 84px 34px 34px',
+              opacity: 0,
+              filter: 'blur(10px)',
+            },
+            {
+              y: 0,
+              rotateX: 0,
+              scaleX: 1,
+              scaleY: 1,
+              borderRadius: '28px',
+              opacity: 1,
+              filter: 'blur(0px)',
+              duration: 1.15,
+              ease: 'elastic.out(1, 0.68)',
+              clearProps: 'filter',
+            }
+          )
+          // 2. Brand + Store buttons pop in
+          .from(
+            '.footer-brand-col > *',
+            {
+              y: 18,
+              opacity: 0,
+              scale: 0.95,
+              stagger: 0.08,
+              duration: 0.55,
+              ease: 'back.out(1.4)',
+              clearProps: 'transform',
+            },
+            '-=0.78'
+          )
+          // 3. Columns & links ripple in sequentially
+          .from(
+            '.footer-col h4',
+            {
+              y: 14,
+              opacity: 0,
+              stagger: 0.07,
+              duration: 0.45,
+              ease: 'power3.out',
+            },
+            '-=0.62'
+          )
+          .from(
+            '.footer-col li',
+            {
+              y: 12,
+              x: -6,
+              opacity: 0,
+              stagger: 0.035,
+              duration: 0.42,
+              ease: 'power2.out',
+            },
+            '-=0.52'
+          )
+          // 4. Bottom copyright bar settles
+          .from(
+            '.footer-bottom',
+            {
+              y: 12,
+              opacity: 0,
+              duration: 0.45,
+              ease: 'power2.out',
+            },
+            '-=0.35'
+          );
+      }
+
+      // Continuous gliding liquid-glass sheen & breathing caustic inside card
+      if (footerSheen) {
+        gsap.fromTo(
+          footerSheen,
+          { xPercent: -160, opacity: 0.35 },
+          {
+            xPercent: 450,
+            opacity: 0.85,
+            duration: 3.4,
+            repeat: -1,
+            repeatDelay: 1.8,
+            ease: 'sine.inOut',
+          }
+        );
+      }
+
+      if (footerCaustic) {
+        gsap.to(footerCaustic, {
+          scale: 1.08,
+          opacity: 0.85,
+          duration: 4.2,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut',
+        });
+      }
+
+      // Elastic hover pop on Google Play & App Store buttons
+      document.querySelectorAll('.store-btn').forEach((btn) => {
+        btn.addEventListener('mouseenter', () => {
+          gsap.to(btn, { y: -3, scale: 1.03, duration: 0.35, ease: 'elastic.out(1.2, 0.55)' });
+        });
+        btn.addEventListener('mouseleave', () => {
+          gsap.to(btn, { y: 0, scale: 1, duration: 0.3, ease: 'power2.out' });
+        });
       });
-    });
+
+      // Minimal 3D mouse-move tilt on the heavy liquid-glass footer card
+      const tiltX = gsap.quickTo(footerCard, 'rotateX', { duration: 0.55, ease: 'power3.out' });
+      const tiltY = gsap.quickTo(footerCard, 'rotateY', { duration: 0.55, ease: 'power3.out' });
+
+      footerEl.addEventListener('mousemove', (e) => {
+        const rect = footerEl.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        tiltX(-ny * 4.5);
+        tiltY(nx * 5.5);
+      });
+
+      footerEl.addEventListener('mouseleave', () => {
+        tiltX(0);
+        tiltY(0);
+      });
+    }
   }
 })();
