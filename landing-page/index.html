@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Verdant Vision — Terrace-Fresh Harvest in 15 Mins</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!-- Ambient Watery Liquid Glass Background Orbs -->
+    <div class="liquid-bg" aria-hidden="true">
+      <span class="liquid-orb orb-1"></span>
+      <span class="liquid-orb orb-2"></span>
+      <span class="liquid-orb orb-3"></span>
+    </div>
+
+    <!-- Top Navigation -->
+    <header class="nav">
+      <div class="container nav-inner">
+        <a href="#top" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+              <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+            </svg>
+          </span>
+          <span class="brand-text">VERDANT<span class="brand-vision-pill">VISION</span></span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#harvest">Today's Harvest</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="#community">Buyers &amp; Growers</a>
+          <a href="#areas">Chennai Areas</a>
+        </nav>
+
+        <div class="nav-actions">
+          <a href="#community" class="btn btn-sm btn-ghost">Sell Harvest</a>
+          <a href="#harvest" class="btn btn-sm btn-primary">Explore Fresh</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero Section -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <!-- Left Copy -->
+          <div class="hero-copy">
+            <div class="hero-pill">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span>Guindy · Adyar · Velachery · 15-min pickup</span>
+            </div>
+
+            <h1 class="hero-title">
+              Terrace-fresh harvest,
+              <span class="accent">delivered in 15 mins.</span>
+            </h1>
+
+            <p class="hero-sub">
+              Pesticide-free greens, vegetables &amp; fruits grown by Chennai neighbours on real
+              rooftops and backyards. Reserve a basket for ₹2 and pick it up within hours of harvest.
+            </p>
+
+            <div class="hero-ctas">
+              <a href="#harvest" class="btn btn-primary">
+                <span>Browse Today's Harvest</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+              <a href="#how-it-works" class="btn btn-ghost">How ₹2 Deals Work</a>
+            </div>
+
+            <div class="hero-metrics">
+              <div>
+                <div class="metric-val">&lt; 4 hrs</div>
+                <div class="metric-lbl">Harvest to kitchen</div>
+              </div>
+              <div>
+                <div class="metric-val">100%</div>
+                <div class="metric-lbl">Chemical-free terraces</div>
+              </div>
+              <div>
+                <div class="metric-val">₹2</div>
+                <div class="metric-lbl">Instant deal lock</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Visual: Outer Box Card with Ultra-Fluid Slimy Liquid Glass + Big Animated Cart -->
+          <div class="hero-stage liquid-glass" id="hero-stage" aria-label="Animated harvest cart with fresh vegetables">
+            <span class="liquid-sheen" aria-hidden="true"></span>
+            <span class="stage-gel-blob blob-a" aria-hidden="true"></span>
+            <span class="stage-gel-blob blob-b" aria-hidden="true"></span>
+            <svg class="stage-gel-wave" viewBox="0 0 600 64" preserveAspectRatio="none" aria-hidden="true">
+              <path
+                d="M0,26 Q100,6 200,26 T400,26 T600,26 L600,64 L0,64 Z"
+                fill="rgba(255, 255, 255, 0.34)"
+              />
+            </svg>
+            <div class="stage-grid" aria-hidden="true"></div>
+
+            <!-- Fast-line quick speed animation layer -->
+            <div class="speed-lines" id="speed-lines" aria-hidden="true"></div>
+
+            <!-- Subtle floating status pills -->
+            <div class="stage-badge stage-badge-speed">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#F59E0B" aria-hidden="true">
+                <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+              </svg>
+              <span>15 MINS EXPRESS</span>
+            </div>
+
+            <div class="stage-badge stage-badge-fresh">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+              <span>Picked Today</span>
+            </div>
+
+            <!-- Ground & Shadow -->
+            <div class="cart-track" aria-hidden="true"></div>
+            <div class="cart-shadow" aria-hidden="true"></div>
+
+            <!-- Big Animated Cart Fully Filled with Real PNG Vegetables -->
+            <div class="cart-rig" id="cart-rig">
+              <div class="cart-veggies" id="cart-veggies">
+                <!-- Back / Base Layer (Deep inside basket) -->
+                <img src="assets/prod-keerai.png" alt="Siru Keerai" class="veg-png veg-keerai" data-mass="0.7" data-rot="-14" />
+                <img src="assets/prod-spinach.png" alt="Fresh Spinach" class="veg-png veg-spinach" data-mass="0.65" data-rot="-8" />
+                <img src="assets/prod-coriander.png" alt="Fresh Coriander" class="veg-png veg-coriander" data-mass="0.6" data-rot="10" />
+                <img src="assets/prod-lettuce.png" alt="Crisp Lettuce" class="veg-png veg-lettuce" data-mass="0.8" data-rot="-3" />
+                <img src="assets/prod-curry-leaves.png" alt="Curry Leaves" class="veg-png veg-curry" data-mass="0.55" data-rot="16" />
+
+                <!-- Mid Layer (Dense veggies) -->
+                <img src="assets/prod-potato.png" alt="Organic Potato" class="veg-png veg-potato" data-mass="1.35" data-rot="-6" />
+                <img src="assets/prod-brinjal.png" alt="Organic Brinjal" class="veg-png veg-brinjal" data-mass="1.15" data-rot="14" />
+                <img src="assets/prod-guava.png" alt="Fresh Guava" class="veg-png veg-guava" data-mass="1.1" data-rot="-10" />
+                <img src="assets/prod-cucumber.png" alt="Fresh Cucumber" class="veg-png veg-cucumber" data-mass="1.05" data-rot="-18" />
+
+                <!-- Front / Top Overflow Layer -->
+                <img src="assets/prod-tomato.png" alt="Country Tomato" class="veg-png veg-tomato" data-mass="0.95" data-rot="-7" />
+                <img src="assets/prod-tomato.png" alt="Country Tomato" class="veg-png veg-tomato-2" data-mass="0.9" data-rot="11" />
+                <img src="assets/prod-mint.png" alt="Garden Mint" class="veg-png veg-mint" data-mass="0.55" data-rot="-12" />
+                <img src="assets/prod-lemon.png" alt="Fresh Lemon" class="veg-png veg-lemon" data-mass="0.85" data-rot="12" />
+                <img src="assets/prod-chilli.png" alt="Green Chilli" class="veg-png veg-chilli" data-mass="0.5" data-rot="20" />
+              </div>
+
+              <!-- Sleek Refined Cart Frame (SVG) -->
+              <svg class="cart-svg" viewBox="0 0 360 290" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="basketGlass" x1="85" y1="88" x2="310" y2="205" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72" />
+                    <stop offset="100%" stop-color="#E8F5EC" stop-opacity="0.58" />
+                  </linearGradient>
+                  <linearGradient id="cartFrame" x1="30" y1="50" x2="320" y2="245" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#0F291A" />
+                    <stop offset="100%" stop-color="#15803D" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Cart Handle & Rear Upright -->
+                <path
+                  d="M28 62H62L96 206H284"
+                  stroke="url(#cartFrame)"
+                  stroke-width="8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <!-- Ergonomic Handle Grip -->
+                <rect x="18" y="54" width="26" height="16" rx="8" fill="#26A541" />
+
+                <!-- Basket Body (Translucent frosted overlay in front of veggies) -->
+                <path
+                  d="M74 96H326L298 194C295.5 202.5 287.8 208 279 208H102L74 96Z"
+                  fill="url(#basketGlass)"
+                  stroke="url(#cartFrame)"
+                  stroke-width="6.5"
+                  stroke-linejoin="round"
+                />
+
+                <!-- Subtle Basket Mesh Lines -->
+                <line x1="128" y1="98" x2="142" y2="206" stroke="#15803D" stroke-opacity="0.22" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="176" y1="98" x2="184" y2="206" stroke="#15803D" stroke-opacity="0.22" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="224" y1="98" x2="226" y2="206" stroke="#15803D" stroke-opacity="0.22" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="272" y1="98" x2="268" y2="206" stroke="#15803D" stroke-opacity="0.22" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="84" y1="136" x2="314" y2="136" stroke="#15803D" stroke-opacity="0.2" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="93" y1="172" x2="303" y2="172" stroke="#15803D" stroke-opacity="0.2" stroke-width="2.5" stroke-linecap="round" />
+
+                <!-- Top Rim Accent -->
+                <path d="M70 96H330" stroke="#26A541" stroke-width="7" stroke-linecap="round" />
+
+                <!-- Lower Chassis -->
+                <path
+                  d="M108 208L102 232H286"
+                  stroke="#0F291A"
+                  stroke-width="6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+
+                <!-- Rear Spinning Wheel -->
+                <g class="cart-wheel">
+                  <circle cx="122" cy="248" r="20" fill="#FFFFFF" stroke="#0F291A" stroke-width="6" />
+                  <circle cx="122" cy="248" r="6" fill="#26A541" />
+                  <line x1="122" y1="232" x2="122" y2="264" stroke="#0F291A" stroke-width="2.5" stroke-linecap="round" />
+                  <line x1="106" y1="248" x2="138" y2="248" stroke="#0F291A" stroke-width="2.5" stroke-linecap="round" />
+                </g>
+
+                <!-- Front Spinning Wheel -->
+                <g class="cart-wheel">
+                  <circle cx="272" cy="248" r="20" fill="#FFFFFF" stroke="#0F291A" stroke-width="6" />
+                  <circle cx="272" cy="248" r="6" fill="#26A541" />
+                  <line x1="272" y1="232" x2="272" y2="264" stroke="#0F291A" stroke-width="2.5" stroke-linecap="round" />
+                  <line x1="256" y1="248" x2="288" y2="248" stroke="#0F291A" stroke-width="2.5" stroke-linecap="round" />
+                </g>
+              </svg>
+            </div>
+
+            <div class="stage-hint">Hover or tap cart for speed boost</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Real PNG Produce Showcase Strip -->
+      <section class="produce-strip" id="harvest">
+        <div class="container">
+          <div class="strip-head">
+            <span class="strip-label">Harvested This Morning</span>
+            <span class="strip-note">Real terrace crops across Chennai</span>
+          </div>
+
+          <div class="produce-row">
+            <div class="produce-chip">
+              <img src="assets/prod-tomato.png" alt="Country Tomato" />
+              <span>Country Tomato</span>
+            </div>
+            <div class="produce-chip">
+              <img src="assets/prod-keerai.png" alt="Siru Keerai" />
+              <span>Siru Keerai</span>
+            </div>
+            <div class="produce-chip">
+              <img src="assets/prod-mint.png" alt="Fresh Mint" />
+              <span>Fresh Mint</span>
+            </div>
+            <div class="produce-chip">
+              <img src="assets/prod-coriander.png" alt="Coriander" />
+              <span>Coriander</span>
+            </div>
+            <div class="produce-chip">
+              <img src="assets/prod-brinjal.png" alt="Organic Brinjal" />
+              <span>Brinjal</span>
+            </div>
+            <div class="produce-chip">
+              <img src="assets/prod-spinach.png" alt="Baby Spinach" />
+              <span>Baby Spinach</span>
+            </div>
+            <div class="produce-chip">
+              <img src="assets/prod-guava.png" alt="Fresh Guava" />
+              <span>Fresh Guava</span>
+            </div>
+            <div class="produce-chip">
+              <img src="assets/prod-curry-leaves.png" alt="Curry Leaves" />
+              <span>Curry Leaves</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How It Works -->
+      <section class="section" id="how-it-works">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="kicker">01 // Simple &amp; Hyperlocal</span>
+            <h2 class="section-title">From a neighbour's terrace to your table in minutes.</h2>
+            <p class="section-sub">
+              No warehouses, no cold-chain delays, and no chemical sprays. Just pure neighbourhood produce.
+            </p>
+          </div>
+
+          <div class="steps-grid">
+            <article class="card reveal">
+              <div class="step-num">01</div>
+              <h3>Browse Nearby Terraces</h3>
+              <p>
+                See live harvests within 2 km of your street — picked fresh every morning by verified home growers.
+              </p>
+            </article>
+
+            <article class="card reveal">
+              <div class="step-num">02</div>
+              <h3>Reserve with ₹2</h3>
+              <p>
+                Lock your basket instantly with a tiny ₹2 deal fee. Settle the remaining produce amount directly on pickup.
+              </p>
+            </article>
+
+            <article class="card reveal">
+              <div class="step-num">03</div>
+              <h3>15-Min Pickup or Drop</h3>
+              <p>
+                Collect at the grower's gate or get a quick neighbourhood drop within 4 hours of harvest.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Buyers & Growers Split -->
+      <section class="section" id="community" style="padding-top: 12px;">
+        <div class="container">
+          <div class="dual-grid">
+            <div class="role-card reveal">
+              <div>
+                <span class="role-tag">For Buyers</span>
+                <h3>Eat greens that were still growing an hour ago.</h3>
+                <p>
+                  Skip week-old supermarket stock. Get crisp keerai, country tomatoes, and herbs straight from local soil.
+                </p>
+                <ul class="check-list">
+                  <li><span class="check-dot">✓</span> 100% pesticide-free terrace &amp; backyard produce</li>
+                  <li><span class="check-dot">✓</span> Transparent ₹2 deal lock with zero hidden markups</li>
+                  <li><span class="check-dot">✓</span> Live harvest freshness timestamp on every listing</li>
+                </ul>
+              </div>
+              <div>
+                <a href="#top" class="btn btn-primary">Start Exploring</a>
+              </div>
+            </div>
+
+            <div class="role-card grower reveal">
+              <div>
+                <span class="role-tag">For Terrace Growers</span>
+                <h3>Turn your surplus terrace harvest into weekly income.</h3>
+                <p>
+                  List extra tomatoes, mint, or keerai in 20 seconds and sell directly to neighbours on your street.
+                </p>
+                <ul class="check-list">
+                  <li><span class="check-dot">✓</span> Zero middlemen — keep your harvest value</li>
+                  <li><span class="check-dot">✓</span> Instant pickup requests &amp; wallet payouts</li>
+                  <li><span class="check-dot">✓</span> Built for small batches from 250g to 5 kg</li>
+                </ul>
+              </div>
+              <div>
+                <a href="#areas" class="btn btn-ghost">See Active Neighbourhoods</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Neighbourhoods + CTA -->
+      <section class="section" id="areas" style="padding-top: 12px;">
+        <div class="container">
+          <div class="cta-box reveal">
+            <div style="max-width: 600px;">
+              <span class="kicker">02 // Chennai Network</span>
+              <h2 class="section-title" style="margin-bottom: 8px;">Growing across Chennai neighbourhoods.</h2>
+              <p class="section-sub">
+                Live hyperlocal terrace circles active daily across South and Central Chennai.
+              </p>
+              <div class="hoods">
+                <span class="hood-pill">Guindy</span>
+                <span class="hood-pill">Adyar</span>
+                <span class="hood-pill">Velachery</span>
+                <span class="hood-pill">Besant Nagar</span>
+                <span class="hood-pill">Mylapore</span>
+                <span class="hood-pill">Anna Nagar</span>
+                <span class="hood-pill">Thiruvanmiyur</span>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <a href="#top" class="btn btn-primary">Back to Top</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <!-- AI 2D Animated Terrace Vegetable Garden Background -->
+      <div class="footer-terrace-bg" aria-hidden="true">
+        <img src="assets/terrace-footer-bg.png" alt="" class="footer-terrace-img" />
+
+        <!-- Crisp Real PNG Vegetables Swaying in the Terrace Breeze -->
+        <div class="footer-terrace-veggies">
+          <img src="assets/prod-tomato.png" alt="" class="fveg fveg-1" />
+          <img src="assets/prod-spinach.png" alt="" class="fveg fveg-2" />
+          <img src="assets/prod-mint.png" alt="" class="fveg fveg-3" />
+          <img src="assets/prod-brinjal.png" alt="" class="fveg fveg-4" />
+          <img src="assets/prod-coriander.png" alt="" class="fveg fveg-5" />
+          <img src="assets/prod-chilli.png" alt="" class="fveg fveg-6" />
+        </div>
+        <div class="footer-glass-veil"></div>
+      </div>
+
+      <div class="container footer-wrap">
+        <div class="footer-grid">
+          <!-- Brand + App Store / Play Store Buttons -->
+          <div class="footer-brand-col">
+            <a href="#top" class="brand footer-brand">
+              <span class="brand-mark" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                  <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+                </svg>
+              </span>
+              <span class="brand-text footer-brand-text">VERDANT<span class="brand-vision-pill">VISION</span></span>
+            </a>
+
+            <p class="footer-desc">
+              Hyperlocal terrace &amp; backyard produce marketplace across Chennai. Chemical-free greens harvested every morning and delivered in 15 mins.
+            </p>
+
+            <div class="store-buttons">
+              <a href="#top" class="store-btn" aria-label="Get it on Google Play">
+                <svg class="store-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M3.61 1.814L13.793 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.334V3.148c0-.52.226-.997.61-1.334zm10.89 10.893l2.302 2.302-10.03 5.716 7.728-8.018zm3.337-1.9l2.927 1.668c.83.473.83 1.577 0 2.05l-2.927 1.668-2.55-2.55 2.55-2.836zM6.772 3.275l10.03 5.716-2.302 2.302-7.728-8.018z" />
+                </svg>
+                <span class="store-copy">
+                  <small>GET IT ON</small>
+                  <strong>Google Play</strong>
+                </span>
+              </a>
+
+              <a href="#top" class="store-btn" aria-label="Download on the App Store">
+                <svg class="store-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.78-.96 2.84 1.04.08 2.08-.52 2.72-1.3" />
+                </svg>
+                <span class="store-copy">
+                  <small>Download on the</small>
+                  <strong>App Store</strong>
+                </span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Navigation Columns -->
+          <div class="footer-col">
+            <h4>Marketplace</h4>
+            <ul>
+              <li><a href="#harvest">Today's Harvest</a></li>
+              <li><a href="#how-it-works">How ₹2 Deals Work</a></li>
+              <li><a href="#how-it-works">15-Min Pickup</a></li>
+              <li><a href="#harvest">4h Freshness Guarantee</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>For Growers</h4>
+            <ul>
+              <li><a href="#community">Sell Terrace Harvest</a></li>
+              <li><a href="#community">Zero Middlemen</a></li>
+              <li><a href="#how-it-works">Instant Payouts</a></li>
+              <li><a href="#areas">Grower Community</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4>Chennai Areas</h4>
+            <ul>
+              <li><a href="#areas">Guindy &amp; Adyar</a></li>
+              <li><a href="#areas">Velachery &amp; Besant Nagar</a></li>
+              <li><a href="#areas">Mylapore &amp; Anna Nagar</a></li>
+              <li><a href="#areas">Thiruvanmiyur</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>© 2026 Verdant Vision • Grown on Chennai terraces</span>
+          <div class="footer-legal">
+            <a href="#top">Privacy</a>
+            <a href="#top">Terms</a>
+            <a href="#top">Support</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>

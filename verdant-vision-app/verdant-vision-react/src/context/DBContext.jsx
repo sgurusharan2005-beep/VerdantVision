@@ -23,6 +23,7 @@ function reducer(state, action) {
         },
       };
     case 'HYDRATE': {
+      if (!action.data || typeof action.data !== 'object') return state;
       const prevSession = state.db?.session || {};
       const me = action.data.me;
       const role = me
@@ -63,6 +64,7 @@ export function DBProvider({ children }) {
   const refreshDB = useCallback(async () => {
     try {
       const data = await api.bootstrap();
+      if (!data || typeof data !== 'object') throw new Error('Invalid bootstrap payload');
       dispatch({ type: 'HYDRATE', data });
       setBackendStatus('connected');
       return data;
@@ -81,6 +83,7 @@ export function DBProvider({ children }) {
   const [liveStatus, setLiveStatus] = useState('connecting');
   const signedInId = state.db?.session?.userId || null;
   useEffect(() => {
+    if (backendStatus !== 'connected') return undefined;
     let timer = null;
     const pendingNotes = new Set();
     const refetch = () => {
@@ -109,7 +112,7 @@ export function DBProvider({ children }) {
       clearTimeout(timer);
       navigator.serviceWorker?.removeEventListener('message', onSwMessage);
     };
-  }, [signedInId, refreshDB]);
+  }, [signedInId, backendStatus, refreshDB]);
 
   const setDB = (db) => dispatch({ type: 'SET_DB', db });
   const setSession = (session) => dispatch({ type: 'SET_SESSION', session });

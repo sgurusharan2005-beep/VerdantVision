@@ -13,17 +13,26 @@ export default function LaunchLoader({ onDone }) {
   const barFillRef = useRef(null);
   const pctRef = useRef(null);
   const stageRef = useRef(null);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   useLayoutEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) return;
 
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (onDoneRef.current) onDoneRef.current();
+    };
+
+    const safetyTimer = setTimeout(finish, 2600);
+
     const ctx = gsap.context(() => {
       const counter = { p: 0 };
       const tl = gsap.timeline({
-        onComplete: () => {
-          if (onDone) onDone();
-        },
+        onComplete: finish,
       });
 
       // 1. Snappy emblem + brand wordmark entrance
@@ -78,8 +87,11 @@ export default function LaunchLoader({ onDone }) {
         );
     }, overlayRef);
 
-    return () => ctx.revert();
-  }, [onDone]);
+    return () => {
+      clearTimeout(safetyTimer);
+      ctx.revert();
+    };
+  }, []);
 
   return (
     <div className="qc-launch-overlay" ref={overlayRef} aria-label="Loading Verdant Vision">
