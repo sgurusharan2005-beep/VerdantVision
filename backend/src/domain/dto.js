@@ -39,7 +39,7 @@ export const productDTO = (p, { admin = false } = {}) => p && ({
 });
 
 export const dealDTO = (d, messages, { admin = false } = {}) => d && ({
-  id: d.id, buyerId: d.buyerId, sellerId: d.sellerId, productId: d.productId, name: d.name, emoji: d.emoji, unit: d.unit,
+  id: d.id, orderGroupId: d.orderGroupId || null, buyerId: d.buyerId, sellerId: d.sellerId, productId: d.productId, name: d.name, emoji: d.emoji, unit: d.unit,
   qty: d.qty, unitPrice: d.unitPrice, amount: d.amount, fee: d.fee, status: d.status, refund: d.refund, commission: d.commission,
   rated: d.rated, review: d.reviewHidden && !admin ? null : d.review, cancelledBy: d.cancelledBy, cancelReason: d.cancelReason,
   createdAt: d.createdAt, acceptedAt: d.acceptedAt, receivedAt: d.receivedAt, closedAt: d.closedAt,

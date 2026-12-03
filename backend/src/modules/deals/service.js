@@ -21,7 +21,7 @@ const lockDeal = async (trx, id) => {
 const mustBe = (cond, msg, code) => { if (!cond) throw rule(msg, code); };
 const update = async (trx, id, patch) => (await trx('deals').where({ id }).update({ ...patch, updatedAt: trx.fn.now() }).returning('*'))[0];
 
-export async function createDeal(buyer, { productId, qty }) {
+export async function createDeal(buyer, { productId, qty, orderGroupId = null }) {
   mustBe(buyer.isBuyer, 'Turn on your buyer account first.', 'NOT_A_BUYER');
   const rules = await getRules(db);
   return db.transaction(async trx => {
@@ -42,7 +42,7 @@ export async function createDeal(buyer, { productId, qty }) {
       floor: rules.BUYER_MIN, floorMessage: `Keep at least ${inr(rules.BUYER_MIN)} after the ${inr(rules.DEAL_FEE)} deal fee. Add money to your buyer wallet.`
     });
     const [d] = await trx('deals').insert({
-      id, buyerId: buyer.id, sellerId: p.sellerId, productId: p.id, name: p.name, emoji: p.emoji, unit: p.unit,
+      id, orderGroupId, buyerId: buyer.id, sellerId: p.sellerId, productId: p.id, name: p.name, emoji: p.emoji, unit: p.unit,
       qty, unitPrice: p.price, amount, fee: rules.DEAL_FEE, status: 'pending'
     }).returning('*');
     await notify(trx, buyer.id, 'buyer', '📨', 'Deal request sent', `Waiting for ${s.name} to accept ${qty} ${p.unit} of ${p.name}.`, { deal: id });

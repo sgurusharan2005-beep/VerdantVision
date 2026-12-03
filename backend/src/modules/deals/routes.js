@@ -5,6 +5,7 @@
 import { Router } from 'express';
 import db from '../../db/index.js';
 import { parse, v, z, page } from '../../lib/validate.js';
+import { newId } from '../../lib/util.js';
 import { notFound } from '../../lib/errors.js';
 import { DEAL_STATUSES } from '../../domain/constants.js';
 import { dealDTO } from '../../domain/dto.js';
@@ -24,9 +25,17 @@ r.post('/', async (req, res) => {
     z.object({ productId: v.id, qty: v.qty })
   ]), req.body);
   if (!b.items) return res.status(201).json({ data: await withMessages(await svc.createDeal(req.user, b)) });
+  // Assign one shared orderGroupId per (checkout, seller) so multiple items from one buyer order arrive as one request
+  const prodIds = [...new Set(b.items.map(it => it.productId))];
+  const prodRows = await db('products').whereIn('id', prodIds).select('id', 'sellerId');
+  const sellerByProd = Object.fromEntries(prodRows.map(p => [p.id, p.sellerId]));
+  const groupBySeller = {};
   const created = [], failed = [];
   for (const it of b.items) {
-    try { created.push(await withMessages(await svc.createDeal(req.user, it))); }
+    const sid = sellerByProd[it.productId];
+    if (sid && !groupBySeller[sid]) groupBySeller[sid] = newId('og');
+    const orderGroupId = sid ? groupBySeller[sid] : null;
+    try { created.push(await withMessages(await svc.createDeal(req.user, { ...it, orderGroupId }))); }
     catch (e) { if (!e.status || e.status >= 500) throw e; failed.push({ productId: it.productId, code: e.code, message: e.message }); }
   }
   if (!created.length) { const e = failed[0]; return res.status(409).json({ error: { code: e.code, message: e.message, details: { failed }, requestId: req.id } }); }
@@ -63,6 +72,21 @@ r.get('/:id', async (req, res) => {
 for (const [action, fn] of Object.entries({ accept: svc.acceptDeal, reject: svc.rejectDeal, cancel: svc.cancelDeal, receive: svc.markReceived })) {
   r.post(`/:id/${action}`, async (req, res) => res.json({ data: await withMessages(await fn(req.user, req.params.id)) }));
 }
+
+r.post('/group/:orderGroupId/:action', async (req, res) => {
+  const action = req.params.action;
+  if (!['accept', 'reject'].includes(action)) throw notFound('Action');
+  const fn = action === 'accept' ? svc.acceptDeal : svc.rejectDeal;
+  const rows = await db('deals')
+    .where({ orderGroupId: req.params.orderGroupId, sellerId: req.user.id, status: 'pending' })
+    .orderBy('createdAt', 'asc');
+  if (!rows.length) throw notFound('Order request');
+  const updated = [];
+  for (const d of rows) {
+    updated.push(await withMessages(await fn(req.user, d.id)));
+  }
+  res.json({ data: updated });
+});
 
 r.post('/:id/rate', async (req, res) => {
   const b = parse(z.object({ stars: z.coerce.number().int().min(1).max(5), review: z.string().trim().max(500).optional() }), req.body);

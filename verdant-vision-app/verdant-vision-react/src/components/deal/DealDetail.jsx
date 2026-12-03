@@ -8,10 +8,12 @@ import {
   fmtLeft,
 } from '../../data/store';
 import { api } from '../../api/client';
+import { getProducePhoto } from '../../data/produceImages';
 import SketchDraw from '../common/SketchDraw';
 import { ProduceGraphic, ClockIcon, PhoneIcon, MessageCircleIcon, CheckCircleIcon, StarIcon } from '../common/Icons';
+import OrderCartVisual from './OrderCartVisual';
 
-export default function DealDetail({ deal }) {
+export default function DealDetail({ deal, groupDeals = null }) {
   const { db, refreshDB } = useDB();
   const me = useMe();
   const rules = useSettings();
@@ -29,6 +31,23 @@ export default function DealDetail({ deal }) {
     : storeDeal), [storeDeal, liveDeal]);
   const isBuyer = me?.id === currentDeal.buyerId;
   const isSeller = me?.id === currentDeal.sellerId;
+
+  const orderItems = useMemo(() => {
+    if (currentDeal.orderGroupId && Array.isArray(db?.deals)) {
+      const matched = db.deals.filter(
+        (d) =>
+          d.orderGroupId === currentDeal.orderGroupId &&
+          d.sellerId === currentDeal.sellerId &&
+          d.buyerId === currentDeal.buyerId
+      );
+      if (matched.length > 0) return matched;
+    }
+    if (Array.isArray(groupDeals) && groupDeals.length > 0) return groupDeals;
+    return [currentDeal];
+  }, [db?.deals, currentDeal, groupDeals]);
+
+  const isMultiOrder = orderItems.length > 1;
+  const totalOrderAmount = orderItems.reduce((sum, it) => sum + (it.amount || 0), 0);
 
   const dbBuyer = db.users.find((u) => u.id === currentDeal.buyerId);
   const dbSeller = db.users.find((u) => u.id === currentDeal.sellerId);
@@ -78,9 +97,18 @@ export default function DealDetail({ deal }) {
       return;
     }
     try {
-      await api.acceptDeal(currentDeal.id);
+      if (isMultiOrder && currentDeal.orderGroupId) {
+        await api.acceptDealGroup(currentDeal.orderGroupId);
+      } else {
+        await api.acceptDeal(currentDeal.id);
+      }
       await refreshDB();
-      showToast('Deal accepted! Buyer has been notified.', 'success');
+      showToast(
+        isMultiOrder
+          ? `Accepted all ${orderItems.length} items! Buyer has been notified.`
+          : 'Deal accepted! Buyer has been notified.',
+        'success'
+      );
     } catch (e) {
       showToast(e.message || 'Could not accept deal', 'error');
     }
@@ -88,11 +116,23 @@ export default function DealDetail({ deal }) {
 
   // Handle Seller Reject
   const handleReject = async () => {
-    if (!window.confirm(`Are you sure you want to decline this deal? The buyer will receive a full ${inr(rules.REJECT_REFUND)} refund.`)) return;
+    const confirmMsg = isMultiOrder
+      ? `Decline all ${orderItems.length} items in this request? The buyer will receive refunds for each item.`
+      : `Are you sure you want to decline this deal? The buyer will receive a full ${inr(rules.REJECT_REFUND)} refund.`;
+    if (!window.confirm(confirmMsg)) return;
     try {
-      await api.rejectDeal(currentDeal.id);
+      if (isMultiOrder && currentDeal.orderGroupId) {
+        await api.rejectDealGroup(currentDeal.orderGroupId);
+      } else {
+        await api.rejectDeal(currentDeal.id);
+      }
       await refreshDB();
-      showToast(`Deal declined. Full ${inr(rules.REJECT_REFUND)} refund issued to buyer.`, 'info');
+      showToast(
+        isMultiOrder
+          ? `Order declined (${orderItems.length} items). Refunds issued to buyer.`
+          : `Deal declined. Full ${inr(rules.REJECT_REFUND)} refund issued to buyer.`,
+        'info'
+      );
     } catch (e) {
       showToast(e.message || 'Could not decline deal', 'error');
     }
@@ -228,29 +268,52 @@ export default function DealDetail({ deal }) {
         {/* Item Summary Card */}
         <div className="qc-2d-deal-card" style={{ marginBottom: '12px', cursor: 'default' }}>
           <div className="qc-2d-deal-top">
-            <div className="qc-2d-deal-thumb">
-              <ProduceGraphic name={currentDeal.name} size={42} />
-            </div>
+            {isMultiOrder || isSeller ? (
+              <OrderCartVisual items={orderItems} size="lg" />
+            ) : (
+              <div className="qc-2d-deal-thumb">
+                <ProduceGraphic name={currentDeal.name} size={42} />
+              </div>
+            )}
             <div className="qc-2d-deal-main">
               <div className="qc-2d-deal-title-row">
-                <h3 className="qc-2d-deal-name">{currentDeal.name}</h3>
-                <span className="qc-2d-deal-amt">{inr(currentDeal.amount)}</span>
+                <h3 className="qc-2d-deal-name">
+                  {isMultiOrder ? `${orderItems.length} Items in Order` : currentDeal.name}
+                </h3>
+                <span className="qc-2d-deal-amt">{inr(totalOrderAmount)}</span>
               </div>
               <div className="qc-2d-deal-meta">
-                {currentDeal.qty} {currentDeal.unit} × {inr(currentDeal.unitPrice)} • Pay at pickup
+                {isMultiOrder
+                  ? `From ${buyer?.name || 'Neighbour'} • ${orderItems.map((it) => it.name).join(', ')}`
+                  : `${currentDeal.qty} ${currentDeal.unit} × ${inr(currentDeal.unitPrice)}`}
               </div>
               <div className="qc-2d-deal-meta" style={{ fontSize: '11px', marginTop: '2px' }}>
                 {fmtDate(currentDeal.createdAt)} • {fmtTime(currentDeal.createdAt)}
               </div>
             </div>
           </div>
+
+          {isMultiOrder && (
+            <div className="vv-bundle-items">
+              {orderItems.map((it) => (
+                <div key={it.id} className="vv-bundle-item-row">
+                  <img src={getProducePhoto(it.name)} alt={it.name} className="vv-bundle-item-img" />
+                  <div className="vv-bundle-item-info">
+                    <strong>{it.name}</strong>
+                    <small>{it.qty} {it.unit} × {inr(it.unitPrice)}</small>
+                  </div>
+                  <span className="vv-bundle-item-amt">{inr(it.amount)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Financial Breakdown */}
         <div className="qc-2d-ledger-box" style={{ marginBottom: '12px' }}>
           <div className="qc-2d-ledger-row">
             <span>Produce Value (Pay at pickup)</span>
-            <strong>{inr(currentDeal.amount)}</strong>
+            <strong>{inr(totalOrderAmount)}</strong>
           </div>
           <div className="qc-2d-ledger-row">
             <span>Deal Fee (Paid by buyer)</span>

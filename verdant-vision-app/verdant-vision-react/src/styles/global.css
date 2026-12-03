@@ -6057,3 +6057,131 @@ main {
   flex-shrink: 0;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* =====================================================================
+   SELLER ORDER REQUEST ANIMATED PNG PHYSICS CART & BUNDLE LIST
+   ===================================================================== */
+.vv-order-cart {
+  width: 68px;
+  height: 56px;
+  border-radius: 12px;
+  background-color: #F4FAF6;
+  background-image:
+    radial-gradient(rgba(22, 101, 52, 0.06) 0.75px, transparent 0.75px),
+    linear-gradient(145deg, #FAFDF9 0%, #EAF4EC 100%);
+  background-size: 9px 9px, 100% 100%;
+  border: 1px solid rgba(22, 101, 52, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.vv-order-cart.is-lg {
+  width: 88px;
+  height: 72px;
+  border-radius: 14px;
+}
+
+.vv-order-cart-rig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: vvOrderCartRoll 1.7s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+}
+
+@keyframes vvOrderCartRoll {
+  0% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-1.5px) rotate(-0.8deg); }
+  100% { transform: translateY(0.5px) rotate(0.5deg); }
+}
+
+.vv-order-cart-veggies {
+  position: absolute;
+  left: 20%;
+  top: 6%;
+  width: 72%;
+  height: 67%;
+  pointer-events: none;
+  z-index: 1;
+  clip-path: polygon(-15% -35%, 115% -35%, 89% 99%, 11% 99%);
+}
+
+.vv-order-veg-png {
+  position: absolute;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(15, 41, 26, 0.25));
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+.vv-order-cart-svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+
+.vv-order-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vvOrderWheelSpin 0.9s linear infinite;
+}
+
+@keyframes vvOrderWheelSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.vv-bundle-items {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #CFE3D5;
+  display: grid;
+  gap: 8px;
+}
+
+.vv-bundle-item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #F7FAF7;
+  border: 1px solid #E3EAE4;
+}
+
+.vv-bundle-item-img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.vv-bundle-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.vv-bundle-item-info strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F291A;
+}
+
+.vv-bundle-item-info small {
+  font-size: 11px;
+  color: #64748B;
+}
+
+.vv-bundle-item-amt {
+  font-family: 'Outfit', var(--font);
+  font-size: 13px;
+  font-weight: 800;
+  color: #0F291A;
+  font-variant-numeric: tabular-nums;
+}

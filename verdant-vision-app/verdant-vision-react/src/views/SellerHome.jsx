@@ -63,8 +63,26 @@ export default function SellerHome({ searchQuery = '' }) {
       )
     : allListings;
 
+  const groupDeals = (list) => {
+    const groups = [];
+    const byKey = new Map();
+    for (const d of list) {
+      const key = d.orderGroupId || d.id;
+      let g = byKey.get(key);
+      if (!g) {
+        g = { key, deal: d, items: [] };
+        byKey.set(key, g);
+        groups.push(g);
+      }
+      g.items.push(d);
+    }
+    return groups;
+  };
+
   const pendingDeals = stats.pending;
   const activeDeals = stats.active;
+  const groupedPending = groupDeals(pendingDeals);
+  const groupedActive = groupDeals(activeDeals);
   const liveCount = allListings.filter((p) => p.status === 'live').length;
   const isLowWallet = me.sellerWallet < rules.SELLER_MIN;
 
@@ -169,13 +187,13 @@ export default function SellerHome({ searchQuery = '' }) {
               <span className="qc-seller-kpi-lbl">WALLET</span>
               <strong className="qc-seller-kpi-val">{inr(me.sellerWallet)}</strong>
             </div>
-            <div className={`qc-seller-kpi ${pendingDeals.length > 0 ? 'highlight' : ''}`}>
+            <div className={`qc-seller-kpi ${groupedPending.length > 0 ? 'highlight' : ''}`}>
               <span className="qc-seller-kpi-lbl">REQUESTS</span>
-              <strong className="qc-seller-kpi-val">{pendingDeals.length}</strong>
+              <strong className="qc-seller-kpi-val">{groupedPending.length}</strong>
             </div>
             <div className="qc-seller-kpi">
               <span className="qc-seller-kpi-lbl">ACTIVE</span>
-              <strong className="qc-seller-kpi-val">{activeDeals.length}</strong>
+              <strong className="qc-seller-kpi-val">{groupedActive.length}</strong>
             </div>
             <div className="qc-seller-kpi">
               <span className="qc-seller-kpi-lbl">NET EARNED</span>
@@ -218,7 +236,7 @@ export default function SellerHome({ searchQuery = '' }) {
             onClick={() => setTab('requests')}
           >
             <MessageCircleIcon size={14} color={tab === 'requests' ? '#FFFFFF' : '#0F172A'} />
-            <span>Requests ({pendingDeals.length})</span>
+            <span>Requests ({groupedPending.length})</span>
           </button>
           <button
             type="button"
@@ -228,7 +246,7 @@ export default function SellerHome({ searchQuery = '' }) {
             onClick={() => setTab('active')}
           >
             <PackageIcon size={14} color={tab === 'active' ? '#FFFFFF' : '#0F172A'} />
-            <span>Active ({activeDeals.length})</span>
+            <span>Active ({groupedActive.length})</span>
           </button>
           <button
             type="button"
@@ -246,7 +264,7 @@ export default function SellerHome({ searchQuery = '' }) {
       {/* Tab 1: Pending Requests */}
       {tab === 'requests' && (
         <div>
-          {pendingDeals.length === 0 ? (
+          {groupedPending.length === 0 ? (
             <div className="qc-cart-body">
               <div className="qc-cart-empty-card">
                 <div className="qc-cart-empty-art">
@@ -268,8 +286,8 @@ export default function SellerHome({ searchQuery = '' }) {
             </div>
           ) : (
             <div className="qc-seller-deals-list">
-              {pendingDeals.map((d) => (
-                <DealCard key={d.id} deal={d} />
+              {groupedPending.map((g) => (
+                <DealCard key={g.key} deal={g.deal} groupDeals={g.items} />
               ))}
             </div>
           )}
@@ -279,7 +297,7 @@ export default function SellerHome({ searchQuery = '' }) {
       {/* Tab 2: Active Handovers */}
       {tab === 'active' && (
         <div>
-          {activeDeals.length === 0 ? (
+          {groupedActive.length === 0 ? (
             <div className="qc-cart-body">
               <div className="qc-cart-empty-card">
                 <div className="qc-cart-empty-art">
@@ -293,8 +311,8 @@ export default function SellerHome({ searchQuery = '' }) {
             </div>
           ) : (
             <div className="qc-seller-deals-list">
-              {activeDeals.map((d) => (
-                <DealCard key={d.id} deal={d} />
+              {groupedActive.map((g) => (
+                <DealCard key={g.key} deal={g.deal} groupDeals={g.items} />
               ))}
             </div>
           )}
