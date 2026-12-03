@@ -99,6 +99,10 @@ export default function DealDetail({ deal, groupDeals = null }) {
     try {
       if (isMultiOrder && currentDeal.orderGroupId) {
         await api.acceptDealGroup(currentDeal.orderGroupId);
+      } else if (isMultiOrder) {
+        for (const it of orderItems) {
+          if (it.status === 'pending') await api.acceptDeal(it.id);
+        }
       } else {
         await api.acceptDeal(currentDeal.id);
       }
@@ -123,6 +127,10 @@ export default function DealDetail({ deal, groupDeals = null }) {
     try {
       if (isMultiOrder && currentDeal.orderGroupId) {
         await api.rejectDealGroup(currentDeal.orderGroupId);
+      } else if (isMultiOrder) {
+        for (const it of orderItems) {
+          if (it.status === 'pending') await api.rejectDeal(it.id);
+        }
       } else {
         await api.rejectDeal(currentDeal.id);
       }

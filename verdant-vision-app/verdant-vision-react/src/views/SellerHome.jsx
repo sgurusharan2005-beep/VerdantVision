@@ -67,14 +67,25 @@ export default function SellerHome({ searchQuery = '' }) {
     const groups = [];
     const byKey = new Map();
     for (const d of list) {
-      const key = d.orderGroupId || d.id;
-      let g = byKey.get(key);
-      if (!g) {
-        g = { key, deal: d, items: [] };
-        byKey.set(key, g);
-        groups.push(g);
+      let group = d.orderGroupId ? byKey.get(d.orderGroupId) : null;
+      // Fallback for existing/ungrouped deals: bundle same buyer + seller + status within 15s
+      if (!group && !d.orderGroupId) {
+        group = groups.find(
+          (g) =>
+            !g.deal.orderGroupId &&
+            g.deal.buyerId === d.buyerId &&
+            g.deal.sellerId === d.sellerId &&
+            g.deal.status === d.status &&
+            Math.abs((g.deal.createdAt || 0) - (d.createdAt || 0)) <= 15000
+        );
       }
-      g.items.push(d);
+      if (!group) {
+        const key = d.orderGroupId || d.id;
+        group = { key, deal: d, items: [] };
+        if (d.orderGroupId) byKey.set(d.orderGroupId, group);
+        groups.push(group);
+      }
+      group.items.push(d);
     }
     return groups;
   };

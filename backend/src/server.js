@@ -19,7 +19,11 @@ async function main() {
     process.exit(1);
   }
   const [{ count }] = await db('knex_migrations').count({ count: '*' }).catch(() => [{ count: 0 }]);
-  if (!count) logger.warn('No migrations have run on this database. Run `npm run db:migrate` (and `npm run db:seed` for a first admin).');
+  if (!count) {
+    logger.warn('No migrations have run on this database. Run `npm run db:migrate` (and `npm run db:seed` for a first admin).');
+  } else {
+    await db.migrate.latest().catch(err => logger.warn({ err: err.message }, 'Auto-migration skipped'));
+  }
 
   const app = createApp();
   const server = app.listen(config.PORT, config.HOST, () =>
