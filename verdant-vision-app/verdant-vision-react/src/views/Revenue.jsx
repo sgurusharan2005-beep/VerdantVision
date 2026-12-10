@@ -11,6 +11,7 @@ export default function Revenue() {
   const rules = useSettings();
   const { openSheet } = useUI();
   const rootRef = useRef(null);
+  const [selectedDayIdx, setSelectedDayIdx] = React.useState(6);
 
   const stats = me ? sellerStats(db, me.id) : null;
   const sellerTxns = me
@@ -155,21 +156,34 @@ export default function Revenue() {
     );
   }
 
-  // Compute 7-day bar chart values
+  // Compute 7 local calendar days (6 days ago -> Today, midnight to midnight)
   const dayMs = 864e5;
-  const now = Date.now();
-  const days = [6, 5, 4, 3, 2, 1, 0].map((d) => {
-    const start = now - (d + 1) * dayMs;
-    const end = now - d * dayMs;
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const todayMs = todayStart.getTime();
+
+  const days = [6, 5, 4, 3, 2, 1, 0].map((d, idx) => {
+    const start = todayMs - d * dayMs;
+    const end = start + dayMs;
     const dayDone = stats.done.filter((deal) => {
       const at = deal.receivedAt || deal.createdAt;
       return at >= start && at < end;
     });
     const amount = dayDone.reduce((sum, deal) => sum + deal.amount, 0);
-    const dateLabel = new Date(end).toLocaleDateString('en-IN', { weekday: 'short' });
-    return { dateLabel, amount };
+    const comm = dayDone.reduce((sum, deal) => sum + (deal.commission || 0), 0);
+    const net = Math.max(0, amount - comm);
+    const dateObj = new Date(start);
+    const dateLabel = d === 0 ? 'Today' : dateObj.toLocaleDateString('en-IN', { weekday: 'short' });
+    const fullDate = dateObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const crops = [...new Set(dayDone.map((deal) => deal.name))];
+    return { idx, dateLabel, fullDate, amount, comm, net, count: dayDone.length, crops };
   });
 
+  const weekGross = days.reduce((s, d) => s + d.amount, 0);
+  const weekNet = days.reduce((s, d) => s + d.net, 0);
+  const weekCount = days.reduce((s, d) => s + d.count, 0);
+  const bestDay = days.reduce((best, d) => (d.amount > best.amount ? d : best), days[6]);
+  const activeDay = days[selectedDayIdx] || days[6];
   const maxDayAmount = Math.max(...days.map((d) => d.amount), 100);
 
   // Top products
@@ -262,21 +276,58 @@ export default function Revenue() {
         </div>
       </section>
 
-      {/* 7-Day Revenue SVG Trend Card */}
+      {/* 7-Day Revenue Trend Card (Calendar-Accurate + Interactive Day Breakdown) */}
       <section className="qc-rev-panel">
         <div className="qc-rev-panel-head">
-          <h3 className="qc-rev-panel-title">7-Day Harvest Revenue</h3>
-          <span className="qc-rev-panel-tag">LAST 7 DAYS</span>
+          <div>
+            <h3 className="qc-rev-panel-title">7-Day Harvest Revenue</h3>
+            <p className="qc-rev-panel-sub">Tap any day to inspect completed sales &amp; crops</p>
+          </div>
+          <span className="qc-rev-panel-tag">
+            {weekCount} {weekCount === 1 ? 'ORDER' : 'ORDERS'} • {inr(weekGross)}
+          </span>
+        </div>
+
+        <div className="qc-rev-week-stats">
+          <div className="qc-rev-week-stat">
+            <span>7-Day Gross</span>
+            <strong>{inr(weekGross)}</strong>
+          </div>
+          <div className="qc-rev-week-stat">
+            <span>Net Earned</span>
+            <strong style={{ color: '#15803D' }}>{inr(weekNet)}</strong>
+          </div>
+          <div className="qc-rev-week-stat">
+            <span>Best Day</span>
+            <strong>{bestDay.amount > 0 ? `${bestDay.dateLabel} (${inr(bestDay.amount)})` : '—'}</strong>
+          </div>
         </div>
 
         <svg viewBox="0 0 320 138" className="qc-rev-chart">
           {days.map((d, i) => {
-            const h = Math.max(d.amount > 0 ? 8 : 0, (d.amount / maxDayAmount) * 86);
+            const h = Math.max(d.amount > 0 ? 10 : 0, (d.amount / maxDayAmount) * 84);
             const x = 18 + i * 42;
             const y = 110 - h;
+            const isSelected = i === selectedDayIdx;
             return (
-              <g key={i}>
-                <rect x={x} y={24} width={26} height={86} rx={6} fill="#EFF7F1" />
+              <g
+                key={i}
+                onClick={() => setSelectedDayIdx(i)}
+                style={{ cursor: 'pointer' }}
+                role="button"
+                tabIndex={0}
+                aria-label={`${d.dateLabel} ${d.fullDate}: ${inr(d.amount)}`}
+              >
+                <rect
+                  x={x}
+                  y={24}
+                  width={26}
+                  height={86}
+                  rx={6}
+                  fill={isSelected ? '#DCFCE7' : '#EFF7F1'}
+                  stroke={isSelected ? '#16A34A' : 'none'}
+                  strokeWidth={isSelected ? '1.2' : '0'}
+                />
                 {h > 0 && (
                   <rect
                     className="qc-rev-bar-fill"
@@ -285,7 +336,7 @@ export default function Revenue() {
                     width={26}
                     height={h}
                     rx={6}
-                    fill="#16A34A"
+                    fill={isSelected ? '#15803D' : '#16A34A'}
                   />
                 )}
                 {d.amount > 0 && (
@@ -294,7 +345,7 @@ export default function Revenue() {
                     x={x + 13}
                     y={y - 6}
                     textAnchor="middle"
-                    fontSize="9.5"
+                    fontSize="9"
                     fill="#0F291A"
                     fontWeight="800"
                   >
@@ -305,9 +356,9 @@ export default function Revenue() {
                   x={x + 13}
                   y={127}
                   textAnchor="middle"
-                  fontSize="10"
-                  fill="#4B6354"
-                  fontWeight="700"
+                  fontSize="9.5"
+                  fill={isSelected ? '#15803D' : '#4B6354'}
+                  fontWeight={isSelected ? '900' : '700'}
                 >
                   {d.dateLabel}
                 </text>
@@ -315,6 +366,22 @@ export default function Revenue() {
             );
           })}
         </svg>
+
+        <div className="qc-rev-day-detail">
+          <div className="qc-rev-day-head">
+            <strong>{activeDay.dateLabel} ({activeDay.fullDate})</strong>
+            <span>
+              {activeDay.count > 0
+                ? `${activeDay.count} ${activeDay.count === 1 ? 'order' : 'orders'} • ${inr(activeDay.amount)} gross (${inr(activeDay.net)} net)`
+                : 'No completed sales'}
+            </span>
+          </div>
+          {activeDay.crops.length > 0 && (
+            <div className="qc-rev-day-crops">
+              Sold: {activeDay.crops.join(', ')}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Top Selling Terrace Crops */}
