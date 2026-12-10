@@ -8594,6 +8594,42 @@ main {
     justify-content: space-between;
   }
 
+  .qc-seller-alert-wrap {
+    padding: 0 0 14px;
+  }
+
+  .qc-seller-alert {
+    max-width: 540px;
+  }
+
+  .qc-cart-topup-btn,
+  .qc-rev-topup-btn {
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .qc-rev-canvas {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px 22px 110px;
+  }
+
+  .qc-rev-wallet-card {
+    max-width: 540px;
+  }
+
+  .sheet-overlay {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .sheet {
+    max-width: 480px;
+    max-height: 86vh;
+    border-radius: 22px;
+  }
+
   /* Right side: Animated Cart Box + Summary */
   .qc-crate-stage {
     grid-column: 2;
