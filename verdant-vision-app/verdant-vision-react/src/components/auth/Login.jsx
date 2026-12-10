@@ -132,22 +132,38 @@ export default function Login({ onDone }) {
 
   return (
     <div className="sheet vv-login-sheet" ref={sheetRef}>
+      {/* Side-by-Side Peeking Real PNG Veggies (Login Box Only) */}
+      <div className="vv-login-peeks" aria-hidden="true">
+        <img
+          src={getProducePhoto('tomato')}
+          alt=""
+          className="vv-login-peek is-left peek-l1"
+        />
+        <img
+          src={getProducePhoto('spinach')}
+          alt=""
+          className="vv-login-peek is-left peek-l2"
+        />
+        <img
+          src={getProducePhoto('brinjal')}
+          alt=""
+          className="vv-login-peek is-right peek-r1"
+        />
+        <img
+          src={getProducePhoto('chilli')}
+          alt=""
+          className="vv-login-peek is-right peek-r2"
+        />
+      </div>
+
       <div className="vv-login-card-inner">
         <div className="sheet-grip" />
 
         <div className="sheet-head vv-login-head">
           <div>
-            <span className="vv-login-kicker">VERDANT VISION • 15 MIN HARVEST</span>
+            <span className="vv-login-kicker">VERDANT VISION • CHENNAI</span>
             <h2>{step === 1 ? 'Log In to Verdant Vision' : 'Verify OTP'}</h2>
           </div>
-
-          <div className="vv-login-peeks" aria-hidden="true">
-            <img src={getProducePhoto('tomato')} alt="" className="vv-login-peek is-left peek-l1" />
-            <img src={getProducePhoto('spinach')} alt="" className="vv-login-peek is-left peek-l2" />
-            <img src={getProducePhoto('brinjal')} alt="" className="vv-login-peek is-right peek-r1" />
-            <img src={getProducePhoto('chilli')} alt="" className="vv-login-peek is-right peek-r2" />
-          </div>
-
           <button type="button" className="close-btn vv-login-close" onClick={closeSheet} aria-label="Close">✕</button>
         </div>
 

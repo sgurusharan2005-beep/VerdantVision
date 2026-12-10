@@ -8488,31 +8488,31 @@ main {
 }
 
 /* =====================================================================
-   LOGIN POPUP: SMOOTH QUICK-COMMERCE FEEL + MERGED PEEKING PNG VEGGIES
+   LOGIN POPUP: OUTLINED 3D COMICAL ELEVATION + SIDE-BY-SIDE PEEKING PNGS
    ===================================================================== */
 .sheet.vv-login-sheet {
   position: relative;
-  overflow: hidden;
-  background: #FFFFFF;
-  border: 1px solid rgba(22, 163, 74, 0.2);
-  box-shadow: 0 20px 44px -14px rgba(15, 41, 26, 0.22);
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
   padding-bottom: 0;
 }
 
 .vv-login-card-inner {
   position: relative;
+  z-index: 2;
   background: #FFFFFF;
+  border: 2.5px solid #0F291A;
+  border-radius: 20px;
+  box-shadow: 5px 5px 0px #0F291A;
+  overflow: hidden;
   padding-bottom: env(safe-area-inset-bottom);
 }
 
 .vv-login-head {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(135deg, #F4FBF6 0%, #E6F6EC 100%);
-  border-bottom: 1px solid #D5EBDD;
+  background: #F0FDF4;
+  border-bottom: 2px solid #0F291A;
   align-items: center;
-  padding-top: 12px;
-  padding-bottom: 14px;
 }
 
 .vv-login-kicker {
@@ -8520,82 +8520,119 @@ main {
   font-family: "Outfit", sans-serif;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   color: #15803D;
   margin-bottom: 2px;
 }
 
 .vv-login-close {
-  position: relative;
-  z-index: 3;
-  border: 1px solid #CFE3D5;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 2px 6px rgba(15, 41, 26, 0.08);
+  border: 1.5px solid #0F291A;
+  box-shadow: 2px 2px 0px #0F291A;
+  background: #FFFFFF;
 }
 
 .vv-login-sheet .prefix-input {
-  border: 1.5px solid #CFE3D5;
+  border: 2px solid #0F291A;
   border-radius: 12px;
-  box-shadow: 0 2px 6px rgba(15, 41, 26, 0.04);
+  box-shadow: 2.5px 2.5px 0px #0F291A;
   overflow: hidden;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.vv-login-sheet .prefix-input:focus-within {
-  border-color: #16A34A;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
 }
 
 .vv-login-sheet .otp-input {
-  border: 1.5px solid #CFE3D5;
+  border: 2px solid #0F291A;
   border-radius: 12px;
-  box-shadow: 0 2px 6px rgba(15, 41, 26, 0.04);
+  box-shadow: 2.5px 2.5px 0px #0F291A;
 }
 
 .vv-login-sheet .btn-primary {
-  border: none;
-  box-shadow: 0 6px 16px -4px rgba(22, 163, 74, 0.42);
+  border: 2px solid #0F291A;
+  box-shadow: 3px 3px 0px #0F291A;
   font-family: "Outfit", sans-serif;
   font-weight: 800;
 }
 
 .vv-login-sheet .btn-primary:active {
-  transform: scale(0.98);
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1.5px 1.5px 0px #0F291A;
 }
 
 .vv-login-peeks {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  margin-right: 6px;
+  position: absolute;
+  inset: 0;
   pointer-events: none;
-  position: relative;
-  height: 40px;
+  z-index: 1;
 }
 
 .vv-login-peek {
-  width: 36px;
-  height: 36px;
+  position: absolute;
   object-fit: contain;
-  margin-left: -10px;
-  filter: drop-shadow(0 5px 8px rgba(15, 41, 26, 0.16));
+  filter:
+    drop-shadow(1.5px 0 0 #0F291A)
+    drop-shadow(-1.5px 0 0 #0F291A)
+    drop-shadow(0 1.5px 0 #0F291A)
+    drop-shadow(0 -1.5px 0 #0F291A)
+    drop-shadow(3px 4px 0 rgba(15, 41, 26, 0.85));
   will-change: transform;
 }
 
-.vv-login-peek:first-child {
-  margin-left: 0;
+.vv-login-peek.peek-l1 {
+  width: 68px;
+  height: 68px;
+  left: -38px;
+  top: 28px;
+  transform: rotate(-16deg);
 }
 
-.vv-login-peek.peek-l1 { transform: rotate(-10deg); z-index: 1; }
-.vv-login-peek.peek-l2 { transform: rotate(-4deg); z-index: 2; }
-.vv-login-peek.peek-r1 { transform: rotate(6deg); z-index: 3; }
-.vv-login-peek.peek-r2 { transform: rotate(12deg); z-index: 4; }
+.vv-login-peek.peek-l2 {
+  width: 66px;
+  height: 66px;
+  left: -34px;
+  bottom: 28px;
+  transform: rotate(-10deg);
+}
 
-@media (max-width: 420px) {
-  .vv-login-peek {
-    width: 30px;
-    height: 30px;
-    margin-left: -11px;
+.vv-login-peek.peek-r1 {
+  width: 70px;
+  height: 70px;
+  right: -38px;
+  top: 26px;
+  transform: rotate(16deg);
+}
+
+.vv-login-peek.peek-r2 {
+  width: 62px;
+  height: 62px;
+  right: -32px;
+  bottom: 30px;
+  transform: rotate(12deg);
+}
+
+@media (max-width: 560px) {
+  .vv-login-peek.peek-l1 {
+    width: 52px;
+    height: 52px;
+    left: -14px;
+    top: -26px;
+  }
+  .vv-login-peek.peek-l2 {
+    width: 48px;
+    height: 48px;
+    left: 34px;
+    top: -24px;
+    bottom: auto;
+  }
+  .vv-login-peek.peek-r1 {
+    width: 52px;
+    height: 52px;
+    right: -14px;
+    top: -26px;
+  }
+  .vv-login-peek.peek-r2 {
+    width: 48px;
+    height: 48px;
+    right: 34px;
+    top: -24px;
+    bottom: auto;
   }
 }
 
