@@ -6,17 +6,18 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   plugins: [react(), viteSingleFile()],
   server: {
-    port: 5174,
+    port: 5183,
+    strictPort: true,
     strictPort: true,
     host: true,
     open: false,
     proxy: {
       '/v1': {
-        target: 'http://localhost:4000',
+        target: 'http://127.0.0.1:4001',
         changeOrigin: true,
       },
       '/uploads': {
-        target: 'http://localhost:4000',
+        target: 'http://127.0.0.1:4001',
         changeOrigin: true,
       },
     },
