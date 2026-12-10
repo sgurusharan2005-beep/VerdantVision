@@ -5543,14 +5543,17 @@ main {
     gap: 12px;
   }
   .qc-brand-badge {
-    width: 50px;
-    height: 50px;
+    width: 54px;
+    height: 54px;
     border-radius: 14px;
     box-shadow: 3px 3px 0px #0F172A;
+    padding: 3px;
   }
-  .qc-brand-badge svg {
-    width: 40px;
-    height: 40px;
+  .qc-brand-badge svg,
+  .qc-brand-badge img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
   }
   .qc-loc-brand-title {
     font-size: 18px;
