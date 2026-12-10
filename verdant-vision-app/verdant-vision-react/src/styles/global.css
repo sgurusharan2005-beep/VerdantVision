@@ -8488,6 +8488,155 @@ main {
 }
 
 /* =====================================================================
+   LOGIN POPUP: OUTLINED 3D COMICAL ELEVATION + SIDE-BY-SIDE PEEKING PNGS
+   ===================================================================== */
+.sheet.vv-login-sheet {
+  position: relative;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+  padding-bottom: 0;
+}
+
+.vv-login-card-inner {
+  position: relative;
+  z-index: 2;
+  background: #FFFFFF;
+  border: 2.5px solid #0F291A;
+  border-radius: 20px;
+  box-shadow: 5px 5px 0px #0F291A;
+  overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.vv-login-head {
+  background: #F0FDF4;
+  border-bottom: 2px solid #0F291A;
+  align-items: center;
+}
+
+.vv-login-kicker {
+  display: block;
+  font-family: "Outfit", sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #15803D;
+  margin-bottom: 2px;
+}
+
+.vv-login-close {
+  border: 1.5px solid #0F291A;
+  box-shadow: 2px 2px 0px #0F291A;
+  background: #FFFFFF;
+}
+
+.vv-login-sheet .prefix-input {
+  border: 2px solid #0F291A;
+  border-radius: 12px;
+  box-shadow: 2.5px 2.5px 0px #0F291A;
+  overflow: hidden;
+}
+
+.vv-login-sheet .otp-input {
+  border: 2px solid #0F291A;
+  border-radius: 12px;
+  box-shadow: 2.5px 2.5px 0px #0F291A;
+}
+
+.vv-login-sheet .btn-primary {
+  border: 2px solid #0F291A;
+  box-shadow: 3px 3px 0px #0F291A;
+  font-family: "Outfit", sans-serif;
+  font-weight: 800;
+}
+
+.vv-login-sheet .btn-primary:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1.5px 1.5px 0px #0F291A;
+}
+
+.vv-login-peeks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vv-login-peek {
+  position: absolute;
+  object-fit: contain;
+  filter:
+    drop-shadow(1.5px 0 0 #0F291A)
+    drop-shadow(-1.5px 0 0 #0F291A)
+    drop-shadow(0 1.5px 0 #0F291A)
+    drop-shadow(0 -1.5px 0 #0F291A)
+    drop-shadow(3px 4px 0 rgba(15, 41, 26, 0.85));
+  will-change: transform;
+}
+
+.vv-login-peek.peek-l1 {
+  width: 68px;
+  height: 68px;
+  left: -38px;
+  top: 28px;
+  transform: rotate(-16deg);
+}
+
+.vv-login-peek.peek-l2 {
+  width: 66px;
+  height: 66px;
+  left: -34px;
+  bottom: 28px;
+  transform: rotate(-10deg);
+}
+
+.vv-login-peek.peek-r1 {
+  width: 70px;
+  height: 70px;
+  right: -38px;
+  top: 26px;
+  transform: rotate(16deg);
+}
+
+.vv-login-peek.peek-r2 {
+  width: 62px;
+  height: 62px;
+  right: -32px;
+  bottom: 30px;
+  transform: rotate(12deg);
+}
+
+@media (max-width: 560px) {
+  .vv-login-peek.peek-l1 {
+    width: 52px;
+    height: 52px;
+    left: -14px;
+    top: -26px;
+  }
+  .vv-login-peek.peek-l2 {
+    width: 48px;
+    height: 48px;
+    left: 34px;
+    top: -24px;
+    bottom: auto;
+  }
+  .vv-login-peek.peek-r1 {
+    width: 52px;
+    height: 52px;
+    right: -14px;
+    top: -26px;
+  }
+  .vv-login-peek.peek-r2 {
+    width: 48px;
+    height: 48px;
+    right: 34px;
+    top: -24px;
+    bottom: auto;
+  }
+}
+
+/* =====================================================================
    UNIFIED SEAMLESS DESKTOP ALIGNMENT (>= 900px):
    Full-width seamless background & header bar, with all content aligned
    along one consistent 1120px column from top to bottom (no boxed card).
