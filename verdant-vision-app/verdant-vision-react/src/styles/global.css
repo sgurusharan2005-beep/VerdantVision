@@ -6187,14 +6187,44 @@ main {
 }
 
 /* =====================================================================
-   CART SECTION DESKTOP VIEW (>= 900px):
-   Left = Cart Products List | Right = Animated Harvest Crate + Summary
+   UNIFIED COMPACT DESKTOP FRAME (>= 900px):
+   Cuts outer viewport edges cleanly so Header, Pages, Cart & Bottom Nav
+   align along one consistent 1120px frame from top to bottom.
    ===================================================================== */
 @media (min-width: 900px) {
-  .qc-cart-canvas {
-    max-width: 1040px;
+  body {
+    background: #E8F0EA;
+  }
+
+  #app-root {
+    max-width: 1120px;
     margin: 0 auto;
-    padding: 20px 32px 110px;
+    background: #F7FAF7;
+    box-shadow: 0 0 0 1px rgba(15, 41, 26, 0.08), 0 18px 48px -20px rgba(15, 41, 26, 0.16);
+    min-height: 100vh;
+  }
+
+  /* Compact, Square-Proportioned Product Cards on Home */
+  .qc-product-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+    padding: 12px 18px 28px;
+  }
+
+  .qc-img-box {
+    height: 112px;
+    padding: 10px;
+  }
+
+  .qc-body {
+    padding: 9px 10px 10px;
+  }
+
+  /* Cart Section: Left = Compact Square Product Tiles | Right = Animated Crate + Summary */
+  .qc-cart-canvas {
+    max-width: none;
+    margin: 0;
+    padding: 18px 22px 110px;
   }
 
   .qc-cart-tabs-bar {
@@ -6204,7 +6234,7 @@ main {
   }
 
   .qc-cart-seg {
-    max-width: 400px;
+    max-width: 390px;
   }
 
   .qc-cart-body {
@@ -6213,8 +6243,8 @@ main {
 
   .qc-cart-stack {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 18px 22px;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 16px 20px;
     align-items: start;
   }
 
@@ -6223,8 +6253,8 @@ main {
     grid-column: 1;
     grid-row: 1 / span 3;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 12px;
     align-items: stretch;
   }
 
@@ -6232,21 +6262,21 @@ main {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 13px;
-    gap: 11px;
-    border-radius: 16px;
+    padding: 11px;
+    gap: 9px;
+    border-radius: 14px;
   }
 
   .qc-cart-item-top {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
   }
 
   .qc-cart-item-thumb {
     width: 100%;
-    height: 110px;
-    border-radius: 12px;
+    height: 92px;
+    border-radius: 10px;
     background: linear-gradient(145deg, #FAFDF9 0%, #ECFDF5 100%);
     border: 1px solid rgba(22, 163, 74, 0.14);
     display: grid;
@@ -6255,15 +6285,15 @@ main {
 
   .qc-cart-item-thumb img,
   .qc-cart-item-thumb svg {
-    width: 68px !important;
-    height: 68px !important;
+    width: 58px !important;
+    height: 58px !important;
   }
 
   .qc-cart-item-foot {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    padding-top: 9px;
+    gap: 7px;
+    padding-top: 8px;
     border-top: 1px dashed #DCFCE7;
   }
 
@@ -6291,7 +6321,7 @@ main {
   }
 
   .qc-cart-empty-card {
-    max-width: 520px;
+    max-width: 500px;
     margin: 18px auto;
   }
 
