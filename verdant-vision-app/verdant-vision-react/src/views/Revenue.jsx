@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { useDB, useMe, useSettings } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { inr, sellerStats, fmtDate, fmtTime } from '../data/store';
+import { haptic } from '../utils/haptics';
 import { ChartBarIcon, InfoIcon, WalletIcon } from '../components/common/Icons';
 
 export default function Revenue() {
@@ -312,8 +313,11 @@ export default function Revenue() {
             return (
               <g
                 key={i}
-                onClick={() => setSelectedDayIdx(i)}
-                style={{ cursor: 'pointer' }}
+                onClick={() => {
+                  haptic('selection');
+                  setSelectedDayIdx(i);
+                }}
+                style={{ cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
                 role="button"
                 tabIndex={0}
                 aria-label={`${d.dateLabel} ${d.fullDate}: ${inr(d.amount)}`}
