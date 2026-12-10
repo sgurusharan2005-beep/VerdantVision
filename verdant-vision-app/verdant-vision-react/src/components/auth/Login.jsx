@@ -1,75 +1,12 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
-import gsap from 'gsap';
+import React, { useState } from 'react';
 import { useDB } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { api, setToken } from '../../api/client';
-import { getProducePhoto } from '../../data/produceImages';
 import { AlertCircleIcon, InfoIcon } from '../common/Icons';
 
 export default function Login({ onDone }) {
   const { setSession, refreshDB } = useDB();
   const { closeSheet, openSheet, showToast, showOtpIsland } = useUI();
-  const sheetRef = useRef(null);
-
-  useLayoutEffect(() => {
-    if (!sheetRef.current) return;
-    const ctx = gsap.context(() => {
-      const leftVegs = sheetRef.current.querySelectorAll('.vv-login-peek.is-left');
-      const rightVegs = sheetRef.current.querySelectorAll('.vv-login-peek.is-right');
-
-      gsap.fromTo(
-        leftVegs,
-        { x: 28, scale: 0.65, opacity: 0 },
-        {
-          x: 0,
-          scale: 1,
-          opacity: 1,
-          duration: 0.56,
-          stagger: 0.08,
-          delay: 0.14,
-          ease: 'elastic.out(1.2, 0.52)',
-          onComplete: () => {
-            gsap.to(leftVegs, {
-              y: -5,
-              rotation: '-=4',
-              duration: 1.9,
-              stagger: 0.2,
-              repeat: -1,
-              yoyo: true,
-              ease: 'sine.inOut',
-            });
-          },
-        }
-      );
-
-      gsap.fromTo(
-        rightVegs,
-        { x: -28, scale: 0.65, opacity: 0 },
-        {
-          x: 0,
-          scale: 1,
-          opacity: 1,
-          duration: 0.56,
-          stagger: 0.08,
-          delay: 0.18,
-          ease: 'elastic.out(1.2, 0.52)',
-          onComplete: () => {
-            gsap.to(rightVegs, {
-              y: -5,
-              rotation: '+=4',
-              duration: 2.1,
-              stagger: 0.22,
-              repeat: -1,
-              yoyo: true,
-              ease: 'sine.inOut',
-            });
-          },
-        }
-      );
-    }, sheetRef);
-
-    return () => ctx.revert();
-  }, []);
 
   const [mobile, setMobile] = useState('');
   const [step, setStep] = useState(1);
@@ -131,43 +68,15 @@ export default function Login({ onDone }) {
   };
 
   return (
-    <div className="sheet vv-login-sheet" ref={sheetRef}>
-      {/* Side-by-Side Peeking Real PNG Veggies (Login Box Only) */}
-      <div className="vv-login-peeks" aria-hidden="true">
-        <img
-          src={getProducePhoto('tomato')}
-          alt=""
-          className="vv-login-peek is-left peek-l1"
-        />
-        <img
-          src={getProducePhoto('spinach')}
-          alt=""
-          className="vv-login-peek is-left peek-l2"
-        />
-        <img
-          src={getProducePhoto('brinjal')}
-          alt=""
-          className="vv-login-peek is-right peek-r1"
-        />
-        <img
-          src={getProducePhoto('chilli')}
-          alt=""
-          className="vv-login-peek is-right peek-r2"
-        />
+    <div className="sheet">
+      <div className="sheet-grip" />
+
+      <div className="sheet-head">
+        <h2>{step === 1 ? 'Log In to Verdant Vision' : 'Verify OTP'}</h2>
+        <button type="button" className="close-btn" onClick={closeSheet} aria-label="Close">✕</button>
       </div>
 
-      <div className="vv-login-card-inner">
-        <div className="sheet-grip" />
-
-        <div className="sheet-head vv-login-head">
-          <div>
-            <span className="vv-login-kicker">VERDANT VISION • CHENNAI</span>
-            <h2>{step === 1 ? 'Log In to Verdant Vision' : 'Verify OTP'}</h2>
-          </div>
-          <button type="button" className="close-btn vv-login-close" onClick={closeSheet} aria-label="Close">✕</button>
-        </div>
-
-        <div className="sheet-body">
+      <div className="sheet-body">
         {step === 1 ? (
           <div>
             <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '0 0 14px' }}>
@@ -260,7 +169,6 @@ export default function Login({ onDone }) {
             </div>
           </form>
         )}
-        </div>
       </div>
     </div>
   );
