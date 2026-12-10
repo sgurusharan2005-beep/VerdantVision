@@ -1,4 +1,5 @@
 import React from 'react';
+import logoMark from '../../assets/logo-mark.png';
 
 // ==========================================
 // FLIPKART MINUTES STYLE UI & ACTION ICONS
@@ -6,12 +7,13 @@ import React from 'react';
 
 export function AppLogoIcon({ size = 32 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <rect width="40" height="40" rx="10" fill="#FFFFFF" />
-      <path d="M12 28C12 28 14 18 24 14C24 14 26 22 18 26C15 27.5 12 28 12 28Z" fill="#26A541" />
-      <path d="M15 25C18 23 21 20 23 16" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
-      <path d="M22 12L28 17L23 20L29 27L18 25L23 20L18 16L22 12Z" fill="#FFB300" opacity="0.9" />
-    </svg>
+    <img
+      src={logoMark}
+      alt="Verdant Vision"
+      width={size}
+      height={size}
+      style={{ width: size, height: size, objectFit: 'contain', display: 'block' }}
+    />
   );
 }
 
