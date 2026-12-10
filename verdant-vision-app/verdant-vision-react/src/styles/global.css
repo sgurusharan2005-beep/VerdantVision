@@ -8504,11 +8504,13 @@ main {
   /* Merge all inner page wrappers & sections seamlessly into the overall #F7FAF7 background */
   .qc-hero-container,
   .qc-section,
+  .qc-cat-grid,
   .qc-products-header,
   .qc-product-grid,
   .qc-teaser-wrap,
   .qc-trust-footer,
   .qc-cart-canvas,
+  .qc-cart-tabs-bar,
   .qc-seller-canvas,
   .qc-rev-canvas,
   .qc-profile-page,
@@ -8520,6 +8522,7 @@ main {
 
   .qc-section,
   .qc-filter-bar,
+  .qc-cart-tabs-bar,
   .qc-trust-footer {
     border-bottom-color: transparent;
     border-top-color: transparent;
