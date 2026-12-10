@@ -8419,7 +8419,7 @@ main {
   .qc-products-header,
   .qc-product-grid,
   .qc-teaser-wrap,
-  .qc-trust-strip,
+  .qc-trust-footer,
   .qc-cart-canvas,
   .qc-seller-canvas,
   .qc-rev-canvas,
@@ -8431,8 +8431,10 @@ main {
   }
 
   .qc-section,
-  .qc-filter-bar {
+  .qc-filter-bar,
+  .qc-trust-footer {
     border-bottom-color: transparent;
+    border-top-color: transparent;
   }
 
   .qc-topbar {
