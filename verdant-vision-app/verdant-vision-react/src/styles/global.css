@@ -6185,3 +6185,60 @@ main {
   color: #0F291A;
   font-variant-numeric: tabular-nums;
 }
+
+/* =====================================================================
+   CART SECTION DESKTOP VIEW (>= 900px):
+   Left = Cart Products List | Right = Animated Harvest Crate + Summary
+   ===================================================================== */
+@media (min-width: 900px) {
+  .qc-cart-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 18px 24px 110px;
+  }
+
+  .qc-cart-seg {
+    max-width: 420px;
+  }
+
+  .qc-cart-body {
+    padding: 14px 0 0;
+  }
+
+  .qc-cart-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 370px;
+    gap: 18px 22px;
+    align-items: start;
+  }
+
+  /* Left side: Separate Products List */
+  .qc-cart-list {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+
+  /* Right side: Animated Cart Box + Summary */
+  .qc-crate-stage {
+    grid-column: 2;
+    grid-row: 1;
+    margin-bottom: 0;
+  }
+
+  .qc-cart-summary {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .qc-cart-empty-card {
+    max-width: 520px;
+    margin: 18px auto;
+  }
+
+  .qc-cart-deals-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+}
