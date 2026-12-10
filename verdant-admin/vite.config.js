@@ -14,14 +14,15 @@ export default defineConfig({
     }
   },
   server: {
-    port: 5174,
+    port: 5184,
+    strictPort: true,
     strictPort: true,
     open: false,
     proxy: {
-      '/v1': 'http://localhost:4000',
-      '/files': 'http://localhost:4000',
-      '/health': 'http://localhost:4000'
+      '/v1': 'http://127.0.0.1:4001',
+      '/files': 'http://127.0.0.1:4001',
+      '/health': 'http://127.0.0.1:4001'
     }
   },
-  preview: { port: 5174 }
+  preview: { port: 5184 }
 });
