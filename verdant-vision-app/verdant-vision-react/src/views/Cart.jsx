@@ -103,9 +103,10 @@ export default function Cart() {
       openSheet('REGISTER', { initialRole: 'buyer' });
       return;
     }
-    if (buyerWallet < rules.DEAL_FEE) {
-      showToast(`Wallet balance too low! ₹${rules.DEAL_FEE} needed.`, 'error');
-      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: rules.BUYER_MIN });
+    const minRequired = rules.DEAL_FEE + rules.BUYER_MIN;
+    if (buyerWallet < minRequired) {
+      showToast(`Keep at least ₹${rules.BUYER_MIN} after the ₹${rules.DEAL_FEE} deal fee (need ₹${minRequired}).`, 'error');
+      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: minRequired });
       return;
     }
     openSheet('DEAL_CONFIRM', { product: item.product, qty: item.qty });
@@ -116,9 +117,10 @@ export default function Cart() {
       openSheet('REGISTER', { initialRole: 'buyer' });
       return;
     }
-    if (buyerWallet < totalDealFees) {
-      showToast(`Wallet balance too low! ₹${totalDealFees} needed for all deal fees.`, 'error');
-      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: totalDealFees });
+    const minRequired = totalDealFees + rules.BUYER_MIN;
+    if (buyerWallet < minRequired) {
+      showToast(`Need ₹${minRequired} in Buyer Wallet (₹${totalDealFees} deal fees + ₹${rules.BUYER_MIN} reserve).`, 'error');
+      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: minRequired });
       return;
     }
 
