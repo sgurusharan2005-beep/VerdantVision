@@ -8413,15 +8413,26 @@ main {
     max-width: none;
   }
 
-  /* Merge all inner page wrappers seamlessly into the overall #F7FAF7 background */
+  /* Merge all inner page wrappers & sections seamlessly into the overall #F7FAF7 background */
+  .qc-hero-container,
+  .qc-section,
+  .qc-products-header,
   .qc-product-grid,
+  .qc-teaser-wrap,
+  .qc-trust-strip,
   .qc-cart-canvas,
   .qc-seller-canvas,
+  .qc-rev-canvas,
   .qc-profile-page,
   .qc-2d-page,
   .qc-filter-bar {
     background: transparent;
     background-image: none;
+  }
+
+  .qc-section,
+  .qc-filter-bar {
+    border-bottom-color: transparent;
   }
 
   .qc-topbar {
