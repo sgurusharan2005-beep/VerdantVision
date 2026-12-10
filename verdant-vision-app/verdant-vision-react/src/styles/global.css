@@ -8496,6 +8496,8 @@ main {
 
   .qc-cart-seg {
     max-width: 390px;
+    margin-left: auto;
+    margin-right: auto;
   }
 
   .qc-cart-body {
@@ -8569,13 +8571,23 @@ main {
     justify-content: center;
   }
 
-  /* Seller Home: Compact Segmented Tabs, 2-Col Deals & Neat Buttons */
+  /* Seller Home: Aligned Edges + Centered Compact Tabs & Alert */
   .qc-seller-canvas {
     padding: 0 22px 110px;
   }
 
+  .qc-seller-canvas .qc-hero-container {
+    padding: 16px 0 14px;
+  }
+
+  .qc-seller-canvas .qc-cart-body {
+    padding: 0;
+  }
+
   .qc-seller-seg {
     max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
   }
 
   .qc-seller-deals-list {
@@ -8602,6 +8614,8 @@ main {
 
   .qc-seller-alert {
     max-width: 540px;
+    margin-left: auto;
+    margin-right: auto;
   }
 
   .qc-cart-topup-btn,
@@ -8611,14 +8625,19 @@ main {
     white-space: nowrap;
   }
 
+  /* Sales / Revenue: Aligned to 1120px Column with 4-Col KPI Ledger */
   .qc-rev-canvas {
-    max-width: 960px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
     padding: 20px 22px 110px;
   }
 
   .qc-rev-wallet-card {
-    max-width: 540px;
+    max-width: none;
+  }
+
+  .qc-rev-kpi-ledger {
+    grid-template-columns: repeat(4, 1fr);
   }
 
   .sheet-overlay {
