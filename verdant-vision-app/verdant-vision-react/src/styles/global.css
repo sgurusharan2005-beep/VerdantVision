@@ -6202,6 +6202,16 @@ main {
     max-width: none;
   }
 
+  /* Merge all inner page wrappers seamlessly into the overall #F7FAF7 background */
+  .qc-product-grid,
+  .qc-cart-canvas,
+  .qc-profile-page,
+  .qc-2d-page,
+  .qc-filter-bar {
+    background: transparent;
+    background-image: none;
+  }
+
   .qc-topbar {
     background: linear-gradient(
       135deg,
