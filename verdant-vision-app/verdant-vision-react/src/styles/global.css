@@ -6187,21 +6187,31 @@ main {
 }
 
 /* =====================================================================
-   UNIFIED COMPACT DESKTOP FRAME (>= 900px):
-   Cuts outer viewport edges cleanly so Header, Pages, Cart & Bottom Nav
-   align along one consistent 1120px frame from top to bottom.
+   UNIFIED SEAMLESS DESKTOP ALIGNMENT (>= 900px):
+   Full-width seamless background & header bar, with all content aligned
+   along one consistent 1120px column from top to bottom (no boxed card).
    ===================================================================== */
 @media (min-width: 900px) {
-  body {
-    background: #E8F0EA;
+  body,
+  #app-root {
+    background: #F7FAF7;
+    box-shadow: none;
+    max-width: none;
   }
 
-  #app-root {
+  .qc-header-main,
+  .qc-search-row,
+  #app-root > main {
+    width: 100%;
     max-width: 1120px;
-    margin: 0 auto;
-    background: #F7FAF7;
-    box-shadow: 0 0 0 1px rgba(15, 41, 26, 0.08), 0 18px 48px -20px rgba(15, 41, 26, 0.16);
-    min-height: 100vh;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .qc-header-main,
+  .qc-search-row {
+    padding-left: 6px;
+    padding-right: 6px;
   }
 
   /* Compact, Square-Proportioned Product Cards on Home */
