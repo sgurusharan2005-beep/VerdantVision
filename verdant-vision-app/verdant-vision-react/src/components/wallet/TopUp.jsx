@@ -26,6 +26,15 @@ export default function TopUp({ wallet = 'buyer', minNeeded }) {
 
   const presets = isBuyer ? [50, 100, 200, 500] : [100, 250, 500, 1000];
 
+  const loadRazorpay = () => new Promise((resolve, reject) => {
+    if (window.Razorpay) { resolve(window.Razorpay); return; }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => (window.Razorpay ? resolve(window.Razorpay) : reject(new Error('Payment gateway unavailable')));
+    script.onerror = () => reject(new Error('Could not load Razorpay checkout'));
+    document.head.appendChild(script);
+  });
+
   const handleTopUp = async () => {
     if (!me) {
       showToast('Please log in first', 'error');
@@ -39,7 +48,38 @@ export default function TopUp({ wallet = 'buyer', minNeeded }) {
 
     setProcessing(true);
     try {
-      await api.topUpWallet(wallet, amount);
+      const order = await api.createTopupOrder(wallet, amount);
+      if (order.provider === 'demo') {
+        await api.confirmTopup(order.id, {});
+      } else if (order.provider === 'razorpay') {
+        const Razorpay = await loadRazorpay();
+        await new Promise((resolve, reject) => {
+          const rzp = new Razorpay({
+            key: order.publicKey,
+            amount: Math.round(order.amount * 100),
+            currency: order.currency || 'INR',
+            name: 'Verdant Vision',
+            description: `${isBuyer ? 'Buyer' : 'Seller'} Wallet Top-up`,
+            order_id: order.orderId,
+            prefill: { name: me.name, email: me.email, contact: me.mobile },
+            handler: async (resp) => {
+              try {
+                await api.confirmTopup(order.id, {
+                  paymentId: resp.razorpay_payment_id,
+                  signature: resp.razorpay_signature
+                });
+                resolve();
+              } catch (err) {
+                reject(err);
+              }
+            },
+            modal: { ondismiss: () => reject(new Error('Payment cancelled')) }
+          });
+          rzp.open();
+        });
+      } else {
+        throw new Error(`Unsupported payment provider: ${order.provider}`);
+      }
       await refreshDB();
       setProcessing(false);
       setCompleted(true);

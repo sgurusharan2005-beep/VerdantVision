@@ -5,7 +5,7 @@
 (() => {
   const configured = document.querySelector('meta[name="vv-app-url"]')?.content.trim();
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const base = configured || (local ? 'http://localhost:5173/' : '/app/');
+  const base = local ? 'http://localhost:5183/' : (configured || '/app/');
   document.querySelectorAll('[data-app-link]').forEach((a) => {
     const url = new URL(base, location.href);
     url.searchParams.set('intent', a.dataset.appLink);

@@ -69,9 +69,15 @@ async function request(path, { method = 'GET', body, headers = {} } = {}, retrie
   if (json?.data?.session?.refreshToken) store(REFRESH_KEY, json.data.session.refreshToken);
   if (!res.ok) {
     if (res.status === 401 && token && !retried) {
-      // Expired session: refresh and retry; if that fails, sign out and retry once as a guest.
-      if (!(await refreshSession())) setToken('');
-      return request(path, { method, body, headers }, true);
+      const ok = await refreshSession();
+      if (ok) return request(path, { method, body, headers }, true);
+      setToken('');
+      const isRead = !method || method === 'GET' || method === 'HEAD';
+      if (isRead) return request(path, { method, body, headers }, true);
+      const err = new Error('Session expired. Please log in again.');
+      err.status = 401;
+      err.code = 'SESSION_EXPIRED';
+      throw err;
     }
     if (res.status === 401 && token) setToken('');
     const err = new Error(json?.error?.message || `Request failed (${res.status})`);
@@ -137,6 +143,8 @@ export const api = {
 
   // Wallet
   topUpWallet: (wallet, amount) => request('/v1/wallet/topup', { method: 'POST', body: { wallet, amount } }),
+  createTopupOrder: (wallet, amount) => request('/v1/wallet/topups', { method: 'POST', body: { wallet, amount } }),
+  confirmTopup: (id, payload = {}) => request(`/v1/wallet/topups/${id}/confirm`, { method: 'POST', body: payload }),
 
   // Help & support (complaints, feedback, questions)
   getTickets: () => request('/v1/tickets'),

@@ -16,7 +16,6 @@ export default defineConfig({
   server: {
     port: 5184,
     strictPort: true,
-    strictPort: true,
     open: false,
     proxy: {
       '/v1': 'http://127.0.0.1:4001',

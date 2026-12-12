@@ -171,3 +171,39 @@ test('community + crops + bootstrap', async () => {
   assert.ok(boot.posts.some(p => p.id === post.id));
   assert.ok(boot.users.every(x => x.id === u.user.id || x.mobile === undefined), 'other people never expose mobile numbers');
 });
+
+test('seller commission reserve prevents accepting deals without enough wallet cover', async () => {
+  const s = await signUp({ role: 'seller' });
+  const b1 = await signUp({ name: 'Buyer One' });
+  const b2 = await signUp({ name: 'Buyer Two' });
+  const p = await liveListing(s, { price: 100, qty: 10 });
+  await setWallet(b1.user.id, 'buyer', 100);
+  await setWallet(b2.user.id, 'buyer', 100);
+  await setWallet(s.user.id, 'seller', 30); // ₹30 covers one ₹200 deal (15% = ₹30), not two
+
+  const d1 = (await api().post('/v1/deals').set(auth(b1.token)).send({ productId: p.id, qty: 2 }).expect(201)).body.data;
+  const d2 = (await api().post('/v1/deals').set(auth(b2.token)).send({ productId: p.id, qty: 2 }).expect(201)).body.data;
+  await api().post(`/v1/deals/${d1.id}/accept`).set(auth(s.token)).expect(200);
+  const blocked = await api().post(`/v1/deals/${d2.id}/accept`).set(auth(s.token)).expect(409);
+  assert.equal(blocked.body.error.code, 'SELLER_WALLET_LOW');
+});
+
+test('cart checkout assigns orderGroupId per seller and supports group accept', async () => {
+  const s = await signUp({ role: 'seller' });
+  const b = await signUp({ name: 'Group Buyer' });
+  const p1 = await liveListing(s, { name: 'Tomato', price: 40, qty: 5 });
+  const p2 = await liveListing(s, { name: 'Mint', price: 20, qty: 5 });
+  await setWallet(b.user.id, 'buyer', 100);
+  await setWallet(s.user.id, 'seller', 100);
+
+  const res = (await api().post('/v1/deals').set(auth(b.token)).send({
+    items: [{ productId: p1.id, qty: 1 }, { productId: p2.id, qty: 2 }]
+  }).expect(201)).body;
+  assert.equal(res.data.length, 2);
+  assert.ok(res.data[0].orderGroupId);
+  assert.equal(res.data[0].orderGroupId, res.data[1].orderGroupId);
+
+  const accepted = (await api().post(`/v1/deals/group/${res.data[0].orderGroupId}/accept`).set(auth(s.token)).expect(200)).body.data;
+  assert.equal(accepted.length, 2);
+  assert.ok(accepted.every(d => d.status === 'accepted'));
+});

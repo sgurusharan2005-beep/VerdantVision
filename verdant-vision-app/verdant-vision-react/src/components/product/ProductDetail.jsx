@@ -173,10 +173,11 @@ export default function ProductDetail({ product: opened }) {
       showToast('You cannot buy your own produce!', 'error');
       return;
     }
-    // Check wallet balance: buyer min and deal fee
-    if (me.buyerWallet < rules.DEAL_FEE) {
-      showToast(`Low balance! ₹${rules.DEAL_FEE} deal fee required. Please top up.`, 'error');
-      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: rules.BUYER_MIN });
+    // Check wallet balance: deal fee + buyer minimum reserve
+    const minRequired = rules.DEAL_FEE + rules.BUYER_MIN;
+    if (me.buyerWallet < minRequired) {
+      showToast(`Keep at least ₹${rules.BUYER_MIN} after the ₹${rules.DEAL_FEE} deal fee (need ₹${minRequired}).`, 'error');
+      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: minRequired });
       return;
     }
 

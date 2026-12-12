@@ -36,6 +36,7 @@ export default function AddProduce() {
   const [desc, setDesc] = useState('Fresh terrace harvest, completely pesticide-free.');
 
   useBackStep(step === 3, () => setStep(1));
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSelectCategory = (catKey) => {
     setSelectedCategory(catKey);
@@ -117,11 +118,12 @@ export default function AddProduce() {
 
   const handlePublish = async (e) => {
     e.preventDefault();
-    if (!me) return;
+    if (!me || submitting) return;
 
+    setSubmitting(true);
     try {
       const uploadedImages = await Promise.all(
-        photos.map((src) => api.uploadPhotoDataUrl(src).catch(() => src))
+        photos.map((src) => api.uploadPhotoDataUrl(src))
       );
       const created = await api.createProduct({
         name: customName.trim(),
@@ -147,6 +149,8 @@ export default function AddProduce() {
         : `Published ${created.name} to marketplace!`, 'success');
     } catch (err) {
       showToast(err.message || 'Could not publish listing', 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 

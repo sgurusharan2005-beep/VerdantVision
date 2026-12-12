@@ -15,7 +15,8 @@ export default function DealConfirm({ product, qty }) {
 
   const totalAmount = product.price * qty;
   const buyerWallet = me?.buyerWallet || 0;
-  const canAfford = buyerWallet >= rules.DEAL_FEE;
+  const minRequired = rules.DEAL_FEE + rules.BUYER_MIN;
+  const canAfford = buyerWallet >= minRequired;
 
   const handleConfirm = async () => {
     if (!me) {
@@ -23,8 +24,8 @@ export default function DealConfirm({ product, qty }) {
       return;
     }
     if (!canAfford) {
-      showToast(`Insufficient wallet balance. Minimum ₹${rules.DEAL_FEE} needed.`, 'error');
-      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: rules.BUYER_MIN });
+      showToast(`Keep at least ₹${rules.BUYER_MIN} after the ₹${rules.DEAL_FEE} deal fee (need ₹${minRequired}).`, 'error');
+      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: minRequired });
       return;
     }
 
@@ -101,7 +102,7 @@ export default function DealConfirm({ product, qty }) {
             <button
               type="button"
               className="qc-cart-topup-btn"
-              onClick={() => openSheet('TOP_UP', { wallet: 'buyer', minNeeded: rules.BUYER_MIN })}
+              onClick={() => openSheet('TOP_UP', { wallet: 'buyer', minNeeded: minRequired })}
             >
               Top Up Now
             </button>

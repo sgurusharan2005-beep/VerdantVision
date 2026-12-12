@@ -35,6 +35,7 @@ export default function Cart() {
     0
   );
   const totalDealFees = cartItems.length * rules.DEAL_FEE;
+  const totalMinRequired = totalDealFees + rules.BUYER_MIN;
   const buyerWallet = me?.buyerWallet || 0;
 
   // Filter deals for this buyer
@@ -118,10 +119,9 @@ export default function Cart() {
       openSheet('REGISTER', { initialRole: 'buyer' });
       return;
     }
-    const minRequired = totalDealFees + rules.BUYER_MIN;
-    if (buyerWallet < minRequired) {
-      showToast(`Need ₹${minRequired} in Buyer Wallet (₹${totalDealFees} deal fees + ₹${rules.BUYER_MIN} reserve).`, 'error');
-      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: minRequired });
+    if (buyerWallet < totalMinRequired) {
+      showToast(`Need ₹${totalMinRequired} in Buyer Wallet (₹${totalDealFees} deal fees + ₹${rules.BUYER_MIN} reserve).`, 'error');
+      openSheet('TOP_UP', { wallet: 'buyer', minNeeded: totalMinRequired });
       return;
     }
 
@@ -300,18 +300,18 @@ export default function Cart() {
               </section>
 
               {/* Wallet Info Strip */}
-              <div className={`qc-cart-wallet-bar ${buyerWallet >= totalDealFees ? 'ok' : 'low'}`}>
+              <div className={`qc-cart-wallet-bar ${buyerWallet >= totalMinRequired ? 'ok' : 'low'}`}>
                 <div>
                   <span className="qc-cart-wallet-lbl">BUYER WALLET BALANCE</span>
                   <div className="qc-cart-wallet-val">{inr(buyerWallet)}</div>
                 </div>
-                {buyerWallet < totalDealFees ? (
+                {buyerWallet < totalMinRequired ? (
                   <button
                     type="button"
                     className="qc-cart-topup-btn"
-                    onClick={() => openSheet('TOP_UP', { wallet: 'buyer', minNeeded: totalDealFees })}
+                    onClick={() => openSheet('TOP_UP', { wallet: 'buyer', minNeeded: totalMinRequired })}
                   >
-                    Top Up {inr(totalDealFees - buyerWallet)}
+                    Top Up {inr(totalMinRequired - buyerWallet)}
                   </button>
                 ) : (
                   <span className="qc-pbadge solid">Ready to Reserve</span>
@@ -323,7 +323,7 @@ export default function Cart() {
                 type="button"
                 className="qc-cart-checkout-btn"
                 onClick={handleSendAll}
-                disabled={buyerWallet < totalDealFees}
+                disabled={buyerWallet < totalMinRequired}
               >
                 Send All {cartItems.length} Deal Requests ({inr(totalDealFees)} fee) →
               </button>
