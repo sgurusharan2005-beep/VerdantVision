@@ -37,9 +37,6 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
     distanceText = seller.area;
   }
 
-  const mrp = product.mrp || Math.round(product.price * 1.25);
-  const discountPct = Math.max(10, Math.round(((mrp - product.price) / mrp) * 100));
-
   const handleAdd = (e) => {
     e.stopPropagation();
     haptic('pop');
@@ -86,11 +83,11 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
       {/* Visual Product Box — Front view always uses our studio produce PNG */}
       <div className="qc-img-box" ref={imgBoxRef}>
         <div className="qc-vector-wrap">
-          <ProduceGraphic name={product.name} category={product.category} />
+          <ProduceGraphic name={product.name} src={productCover(product)} />
         </div>
-        {((product.images && product.images.length > 0) || (product.gallery && product.gallery.length > 1)) && (
-          <span className="qc-photo-count-pill" title="Seller photos inside">
-            +{product.images?.length || (product.gallery.length - 1)} photo{(product.images?.length || (product.gallery.length - 1)) > 1 ? 's' : ''}
+        {product.images?.length > 1 && (
+          <span className="qc-photo-count-pill" title="More photos inside">
+            +{product.images.length - 1} photo{product.images.length > 2 ? 's' : ''}
           </span>
         )}
 
@@ -159,10 +156,6 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
         <div className="qc-foot">
           <div className="qc-pricing">
             <div className="qc-price">{inr(product.price)}</div>
-            <div className="qc-mrp-row">
-              <span className="qc-mrp">{inr(mrp)}</span>
-              <span className="qc-discount">{discountPct}% OFF</span>
-            </div>
           </div>
 
           {/* Flipkart Minutes "+ ADD" or Stepper */}

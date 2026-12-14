@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useDB, useMe, useSettings } from '../../context/DBContext';
-import { useUI } from '../../context/UIContext';
+import { useUI, useBackStep } from '../../context/UIContext';
 import { CATALOG, CATS, METHODS, SLOTS, UNITS } from '../../data/constants';
 import { inr, catalogFind, todayISO } from '../../data/store';
 import { api } from '../../api/client';
 import { getCategoryPhoto, getProducePhoto } from '../../data/produceImages';
-import { CameraIcon, SearchIcon, CheckCircleIcon, SproutIcon, ProduceGraphic } from '../common/Icons';
+import { CameraIcon, SproutIcon } from '../common/Icons';
 
 export default function AddProduce() {
   const { refreshDB } = useDB();
@@ -13,9 +13,9 @@ export default function AddProduce() {
   const rules = useSettings();
   const { closeSheet, showToast } = useUI();
 
-  const [step, setStep] = useState(1); // 1: details, 2: verifying, 3: price & slots, 4: done
+  const [step, setStep] = useState(1); // 1: details, 3: price & slots, 4: done
   const [published, setPublished] = useState(null); // the listing as the server saved it
-  // First listing of a new grower waits for photo verification (automatic, or by our team).
+  // Our team checks new listings before buyers see them.
   const awaitingReview = published?.status === 'pending';
 
   // Form state
@@ -28,18 +28,14 @@ export default function AddProduce() {
   const [pesticideFree, setPesticideFree] = useState(true);
 
   // Step 3 state
-  const [price, setPrice] = useState(selectedCatalog.defaultPrice || 50);
-  const [qty, setQty] = useState(5);
+  // Number fields stay as typed text; converting while typing leaves a stuck leading 0.
+  const [price, setPrice] = useState(String(selectedCatalog.defaultPrice || 50));
+  const [qty, setQty] = useState('5');
   const [unit, setUnit] = useState(selectedCatalog.unit || 'kg');
   const [selectedSlots, setSelectedSlots] = useState(['morning', 'evening']);
   const [desc, setDesc] = useState('Fresh terrace harvest, completely pesticide-free.');
 
-  // Verification simulation state
-  const [verifyChecks, setVerifyChecks] = useState([
-    { title: 'AI Quality & Pest Inspection', done: false, running: true },
-    { title: 'Freshness & Harvest Date Validation', done: false, running: false },
-    { title: 'Terrace Origin & Geotag Verification', done: false, running: false },
-  ]);
+  useBackStep(step === 3, () => setStep(1));
 
   const handleSelectCategory = (catKey) => {
     setSelectedCategory(catKey);
@@ -54,7 +50,7 @@ export default function AddProduce() {
   const handleSelectCatalog = (cat) => {
     setSelectedCatalog(cat);
     setCustomName(cat.name);
-    setPrice(cat.defaultPrice || 50);
+    setPrice(String(cat.defaultPrice || 50));
     setUnit(cat.unit);
   };
 
@@ -109,39 +105,13 @@ export default function AddProduce() {
     }
   };
 
-  const handleStartVerification = (e) => {
+  const handleContinue = (e) => {
     e.preventDefault();
     if (!photos.length) {
       showToast('Add at least one photo of your own harvest', 'error');
       return;
     }
-    setStep(2);
-
-    // Simulate verification pipeline
-    setTimeout(() => {
-      setVerifyChecks((prev) => [
-        { ...prev[0], done: true, running: false },
-        { ...prev[1], done: false, running: true },
-        prev[2],
-      ]);
-    }, 1200);
-
-    setTimeout(() => {
-      setVerifyChecks((prev) => [
-        prev[0],
-        { ...prev[1], done: true, running: false },
-        { ...prev[2], done: false, running: true },
-      ]);
-    }, 2400);
-
-    setTimeout(() => {
-      setVerifyChecks((prev) => [
-        prev[0],
-        prev[1],
-        { ...prev[2], done: true, running: false },
-      ]);
-      setStep(3);
-    }, 3600);
+    setStep(3);
   };
 
   const handlePublish = async (e) => {
@@ -172,7 +142,7 @@ export default function AddProduce() {
       setPublished(created);
       setStep(4);
       showToast(created.status === 'pending'
-        ? `${created.name} sent for photo verification`
+        ? `${created.name} sent for review`
         : `Published ${created.name} to marketplace!`, 'success');
     } catch (err) {
       showToast(err.message || 'Could not publish listing', 'error');
@@ -186,8 +156,7 @@ export default function AddProduce() {
       <div className="sheet-head">
         <h2>
           {step === 1 && '1. Harvest Details'}
-          {step === 2 && '2. AI Freshness & Quality Verification'}
-          {step === 3 && '3. Pricing & Pickup Slots'}
+          {step === 3 && '2. Pricing & Pickup Slots'}
           {step === 4 && 'Harvest Listed Successfully!'}
         </h2>
         <button type="button" className="close-btn" onClick={closeSheet} aria-label="Close">✕</button>
@@ -195,7 +164,7 @@ export default function AddProduce() {
 
       <div className="sheet-body">
         {step === 1 && (
-          <form onSubmit={handleStartVerification}>
+          <form onSubmit={handleContinue}>
             {/* Category Picker with PNG thumbnails */}
             <div style={{ marginBottom: '14px' }}>
               <div className="lbl" style={{ marginBottom: '6px' }}>Select Category:</div>
@@ -251,32 +220,13 @@ export default function AddProduce() {
               />
             </div>
 
-            {/* Auto-fetched Studio Front View + Seller Harvest Photos Upload */}
-            <div className="vv-front-preview-box">
-              <img
-                src={getProducePhoto(customName || selectedCatalog.name, selectedCatalog.cat)}
-                alt="Auto front view"
-                className="vv-front-preview-img"
-              />
-              <div>
-                <div className="vv-front-preview-title">Front View Auto-Fetched</div>
-                <div className="vv-front-preview-sub">
-                  Our studio PNG represents the front card automatically. Your uploaded terrace photos below appear when buyers swipe inside the product page.
-                </div>
-              </div>
-            </div>
-
             <div style={{ marginBottom: '16px' }}>
-              <label className="lbl" style={{ marginBottom: '6px', display: 'block' }}>Your Terrace Photos (Swipe Gallery · Up to 4)</label>
+              <label className="lbl" style={{ marginBottom: '6px', display: 'block' }}>Photos of your harvest (up to 4, the first is the cover)</label>
               <div className="photo-grid">
-                <div className="photo" title="Standard catalogue photo (shown first)" style={{ opacity: 0.9 }}>
-                  <img src={getProducePhoto(selectedCatalog.name, selectedCatalog.cat)} alt={`${selectedCatalog.name} catalogue`} />
-                  <span style={{ position: 'absolute', left: 4, bottom: 4, fontSize: '10px', fontWeight: 700, background: 'rgba(255,255,255,.9)', borderRadius: 6, padding: '1px 5px' }}>1st · catalogue</span>
-                </div>
                 {photos.map((src, i) => (
                   <div key={i} className="photo">
                     <img src={src} alt="Uploaded harvest" />
-                    <button type="button" onClick={() => handleRemovePhoto(i)}>✕</button>
+                    <button type="button" onClick={() => handleRemovePhoto(i)} aria-label={`Delete photo ${i + 1}`}>✕</button>
                   </div>
                 ))}
                 {photos.length < 4 && (
@@ -333,50 +283,13 @@ export default function AddProduce() {
             </div>
 
             <button type="submit" className="btn btn-primary btn-block">
-              Verify Produce & Continue →
+              Continue →
             </button>
           </form>
         )}
 
-        {step === 2 && (
-          <div style={{ padding: '20px 0', textAlign: 'center' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px' }}>
-              <SearchIcon size={44} color="#26A541" />
-            </div>
-            <h3 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '6px' }}>
-              Verifying Harvest Quality
-            </h3>
-            <p style={{ color: 'var(--muted)', fontSize: '13px', marginBottom: '20px' }}>
-              Analyzing terrace produce attributes against our organic standards...
-            </p>
-
-            <div className="check-list" style={{ maxWidth: '380px', margin: '0 auto 20px', textAlign: 'left' }}>
-              {verifyChecks.map((chk, i) => (
-                <div key={i} className={`check-row ${chk.done ? 'done' : chk.running ? 'run' : ''}`}>
-                  <div className="st" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {chk.done ? <CheckCircleIcon size={16} color="#FFFFFF" /> : chk.running ? <span className="spin" /> : '○'}
-                  </div>
-                  <span>{chk.title}</span>
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => setStep(3)}
-            >
-              Skip verification wait →
-            </button>
-          </div>
-        )}
-
         {step === 3 && (
           <form onSubmit={handlePublish}>
-            <div className="banner banner-ok" style={{ marginBottom: '16px' }}>
-              ✓ Quality Verified! Set your price and pickup slots for buyers.
-            </div>
-
             {/* Price & Unit */}
             <div className="row" style={{ gap: '10px', marginBottom: '12px' }}>
               <div className="field" style={{ flex: 1 }}>
@@ -389,7 +302,7 @@ export default function AddProduce() {
                     step="0.5"
                     className="input"
                     value={price}
-                    onChange={(e) => setPrice(Number(e.target.value))}
+                    onChange={(e) => setPrice(e.target.value.replace(/^0+(?=\d)/, ''))}
                     required
                   />
                 </div>
@@ -419,7 +332,7 @@ export default function AddProduce() {
                 min="1"
                 className="input"
                 value={qty}
-                onChange={(e) => setQty(Number(e.target.value))}
+                onChange={(e) => setQty(e.target.value.replace(/^0+(?=\d)/, ''))}
                 required
               />
             </div>
@@ -497,11 +410,11 @@ export default function AddProduce() {
               <SproutIcon size={56} color="#26A541" />
             </div>
             <h3 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '6px' }}>
-              {awaitingReview ? `${customName} submitted for verification` : `${customName} is Live!`}
+              {awaitingReview ? `${customName} sent for review` : `${customName} is Live!`}
             </h3>
             <p style={{ color: 'var(--muted)', fontSize: '13.5px', marginBottom: '20px' }}>
               {awaitingReview
-                ? "We're checking your photos. You'll get a notification the moment it goes live — usually within a minute."
+                ? "Our team will check your photos. You'll get a notification when it goes live."
                 : `Your neighbours in ${me?.area || 'Chennai'} can now view and request deals for your harvest.`}
             </p>
 

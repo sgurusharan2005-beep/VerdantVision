@@ -9,6 +9,7 @@ import {
 } from '../../data/store';
 import { api } from '../../api/client';
 import { getProducePhoto } from '../../data/produceImages';
+import { coverById } from '../../data/productPhotos';
 import SketchDraw from '../common/SketchDraw';
 import { ProduceGraphic, ClockIcon, PhoneIcon, MessageCircleIcon, CheckCircleIcon, StarIcon } from '../common/Icons';
 import OrderCartVisual from './OrderCartVisual';
@@ -171,11 +172,29 @@ export default function DealDetail({ deal, groupDeals = null }) {
   };
 
   // Handle Mark Received (Buyer only)
+  const openItems = orderItems.filter((it) => it.status === 'accepted');
+  const [code, setCode] = useState('');
+
+  // Grower: the buyer's code completes every item of the order.
+  const handleHandover = async (e) => {
+    e.preventDefault();
+    try {
+      for (const it of openItems) await api.handover(it.id, code);
+      setCode('');
+      showToast('Handover confirmed. Sale completed!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not confirm the handover', 'error', 5000);
+    } finally {
+      await refreshDB();
+    }
+  };
+
   const handleMarkReceived = async () => {
     const pct = Math.round(rules.COMMISSION * 100);
-    if (!window.confirm(`Confirm receipt of ${currentDeal.name}? ${pct}% platform commission (${inr(currentDeal.amount * rules.COMMISSION)}) will be deducted from seller's wallet.`)) return;
+    const amount = openItems.reduce((sum, it) => sum + (it.amount || 0), 0);
+    if (!window.confirm(`Confirm you received and paid for this order (${inr(amount)})? ${pct}% platform commission (${inr(amount * rules.COMMISSION)}) will be deducted from the grower's wallet.`)) return;
     try {
-      await api.markReceived(currentDeal.id);
+      for (const it of openItems) await api.markReceived(it.id);
       await refreshDB();
       showToast('Deal marked as Received! Please share your feedback.', 'success');
     } catch (e) {
@@ -288,7 +307,7 @@ export default function DealDetail({ deal, groupDeals = null }) {
               <OrderCartVisual items={orderItems} size="lg" />
             ) : (
               <div className="qc-2d-deal-thumb">
-                <ProduceGraphic name={currentDeal.name} size={42} />
+                <ProduceGraphic name={currentDeal.name} src={coverById(db, currentDeal.productId)} size={42} />
               </div>
             )}
             <div className="qc-2d-deal-main">
@@ -313,7 +332,7 @@ export default function DealDetail({ deal, groupDeals = null }) {
             <div className="vv-bundle-items">
               {orderItems.map((it) => (
                 <div key={it.id} className="vv-bundle-item-row">
-                  <img src={getProducePhoto(it.name)} alt={it.name} className="vv-bundle-item-img" />
+                  <img src={coverById(db, it.productId) || getProducePhoto(it.name)} alt={it.name} className="vv-bundle-item-img" />
                   <div className="vv-bundle-item-info">
                     <strong>{it.name}</strong>
                     <small>{it.qty} {it.unit} × {inr(it.unitPrice)}</small>
@@ -491,6 +510,35 @@ export default function DealDetail({ deal, groupDeals = null }) {
           </div>
         )}
 
+        {isBuyer && currentDeal.status === 'accepted' && currentDeal.pickupCode && (
+          <div className="vv-pickup-code">
+            <span>Your pickup code</span>
+            <strong>{currentDeal.pickupCode}</strong>
+            <small>Pay the grower first, then tell them this code. Don't share it before.</small>
+          </div>
+        )}
+
+        {isSeller && currentDeal.status === 'accepted' && (
+          <form className="vv-pickup-code" onSubmit={handleHandover}>
+            <label htmlFor="pickup-code">Been paid? Enter the buyer's pickup code</label>
+            <div className="row" style={{ gap: '8px', justifyContent: 'center' }}>
+              <input
+                id="pickup-code"
+                className="input otp-input"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="••••"
+                style={{ maxWidth: '150px' }}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              />
+              <button type="submit" className="qc-2d-sm-btn primary" style={{ height: '46px', padding: '0 16px', flex: 'none' }} disabled={code.length !== 4}>
+                Confirm
+              </button>
+            </div>
+          </form>
+        )}
+
         {/* Properly Aligned Sticky Action Controls (Zero Crammed Multi-Button Overflow) */}
         <div className="sheet-actions qc-2d-deal-actions">
           {showPrimaryAccept && (
@@ -502,7 +550,7 @@ export default function DealDetail({ deal, groupDeals = null }) {
           {showPrimaryReceive && (
             <button type="button" className="qc-2d-btn-primary full" onClick={handleMarkReceived}>
               <CheckCircleIcon size={16} color="#FFFFFF" />
-              <span>Mark Received & Pay Grower</span>
+              <span>I Received & Paid</span>
             </button>
           )}
 

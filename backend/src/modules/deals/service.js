@@ -126,7 +126,7 @@ export const markReceived = (buyer, dealId) => complete(dealId, d => {
 
 export const completeWithCode = (seller, dealId, code) => complete(dealId, d => {
   if (d.sellerId !== seller.id) throw forbidden('Only the grower can enter the pickup code.');
-  mustBe(d.status !== 'accepted' || pickupCodeMatches(d.id, code), "That code doesn't match. Ask the buyer to check their order.", 'WRONG_CODE');
+  mustBe(d.status !== 'accepted' || pickupCodeMatches(d.orderGroupId || d.id, code), "That code doesn't match. Ask the buyer to check their order.", 'WRONG_CODE');
 });
 
 async function complete(dealId, authorise) {

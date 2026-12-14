@@ -73,10 +73,10 @@ const limiter = (limit, windowMs, message) => rateLimit({
 // Note: the default store is per-instance memory. With many instances, put the API behind
 // a gateway/WAF rate rule (AWS WAF, Cloud Armor) — OTP abuse is also capped in the database.
 export const authLimiter = limiter(config.AUTH_RATE_LIMIT_PER_15M, 15 * 60e3, 'Too many sign-in attempts. Please wait a few minutes.');
-// Four digits are guessable, so tries per deal are capped.
+// Four digits are guessable, so wrong tries per grower are capped.
 export const handoverLimiter = rateLimit({
-  windowMs: 15 * 60e3, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false,
-  keyGenerator: req => req.params.id,
+  windowMs: 15 * 60e3, limit: 8, standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: req => req.user.id, skipSuccessfulRequests: true,
   handler: (req, res) => res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many wrong codes. Wait 15 minutes and try again.', requestId: req.id } })
 });
 export const apiLimiter = limiter(config.API_RATE_LIMIT_PER_MIN, 60e3, 'Too many requests. Slow down a little.');

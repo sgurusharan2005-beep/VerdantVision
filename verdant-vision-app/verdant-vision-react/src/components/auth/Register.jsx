@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useDB, useMe } from '../../context/DBContext';
-import { useUI } from '../../context/UIContext';
+import { useUI, useBackStep } from '../../context/UIContext';
 import { AREAS, CATALOG } from '../../data/constants';
+import LocationField from '../location/LocationField';
 import { api, setToken } from '../../api/client';
 import { CartIcon, SproutIcon, AlertCircleIcon, InfoIcon } from '../common/Icons';
 
@@ -20,12 +21,16 @@ export default function Register({ initialRole = 'buyer', onDone, registrationTo
   const [name, setName] = useState(me?.name || '');
   const [mobile, setMobile] = useState(me?.mobile || verifiedMobile || '');
   const [email, setEmail] = useState(me?.email || '');
-  const [area, setArea] = useState(me?.area || 'Guindy');
+  const [spot, setSpot] = useState(() => (me?.area ? { name: me.area, lat: me.lat, lng: me.lng } : AREAS.find((a) => a.name === 'Guindy')));
+  const [pickingArea, setPickingArea] = useState(false);
+  const location = { area: spot.name, lat: spot.lat, lng: spot.lng };
   const [supply, setSupply] = useState([]); // [{ name, qty, unit }]
   const [demoOtp, setDemoOtp] = useState(''); // only when the server echoes the code (development)
   const [enteredOtp, setEnteredOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+
+  useBackStep(step === 2, () => setStep(1));
 
   const handleAddSupply = (catItem) => {
     if (supply.some((s) => s.name === catItem.name)) return;
@@ -54,7 +59,7 @@ export default function Register({ initialRole = 'buyer', onDone, registrationTo
     try {
       if (me) {
         // Signed in already: adding a role needs no OTP (the server doesn't ask for one either).
-        await api.enableRole({ role, name: name.trim(), email: email.trim(), area, supply });
+        await api.enableRole({ role, name: name.trim(), email: email.trim(), ...location, supply });
         setSession({ role });
         await refreshDB();
         showToast(`Account updated! You are now set up as ${role}.`, 'success');
@@ -80,7 +85,7 @@ export default function Register({ initialRole = 'buyer', onDone, registrationTo
   };
 
   const finishRegistration = async (token) => {
-    const reg = await api.registerUser({ registrationToken: token, name: name.trim(), email: email.trim(), area, role, supply });
+    const reg = await api.registerUser({ registrationToken: token, name: name.trim(), email: email.trim(), ...location, role, supply });
     setToken(reg.session.accessToken);
     setSession({ userId: reg.user.id, role });
     await refreshDB();
@@ -197,17 +202,20 @@ export default function Register({ initialRole = 'buyer', onDone, registrationTo
 
             <div className="field" style={{ marginBottom: '16px' }}>
               <label className="lbl">Neighbourhood (Chennai)</label>
-              <select
-                className="select"
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
+              <button
+                type="button"
+                className="input"
+                style={{ textAlign: 'left', cursor: 'pointer' }}
+                aria-expanded={pickingArea}
+                onClick={() => setPickingArea((v) => !v)}
               >
-                {AREAS.map((a) => (
-                  <option key={a.name} value={a.name}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+                {spot.name} ▾
+              </button>
+              {pickingArea && (
+                <div style={{ marginTop: '8px' }}>
+                  <LocationField selected={spot.name} onSelect={(p) => { setSpot(p); setPickingArea(false); }} />
+                </div>
+              )}
             </div>
 
             {/* Seller supply info */}
@@ -221,14 +229,14 @@ export default function Register({ initialRole = 'buyer', onDone, registrationTo
                 </div>
 
                 <div className="chips wrap" style={{ marginBottom: '10px' }}>
-                  {CATALOG.slice(0, 10).map((c) => (
+                  {CATALOG.map((c) => (
                     <button
                       key={c.name}
                       type="button"
                       className={`chip ${supply.some((s) => s.name === c.name) ? 'active' : ''}`}
                       onClick={() => handleAddSupply(c)}
                     >
-                      {c.emoji} {c.name}
+                      {c.name}
                     </button>
                   ))}
                 </div>

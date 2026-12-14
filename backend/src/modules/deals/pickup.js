@@ -1,6 +1,7 @@
 /* Pickup code: a 4-digit code only the buyer can see once a deal is accepted. They tell it to
    the grower at handover, after paying; the grower enters it to complete the sale. Derived from
-   the deal id with a server secret, so nothing extra is stored. */
+   the order id (one code for every item in a cart order) with a server secret, so nothing extra
+   is stored. */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import config from '../../config/index.js';
 

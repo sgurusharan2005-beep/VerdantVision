@@ -127,6 +127,8 @@ export const api = {
   rejectDealGroup: (orderGroupId) => request(`/v1/deals/group/${orderGroupId}/reject`, { method: 'POST' }),
   cancelDeal: (id) => request(`/v1/deals/${id}/cancel`, { method: 'POST' }),
   markReceived: (id) => request(`/v1/deals/${id}/receive`, { method: 'POST' }),
+  handover: (id, code) => request(`/v1/deals/${id}/handover`, { method: 'POST', body: { code } }),
+  searchPlaces: (q) => request(`/v1/meta/geocode?q=${encodeURIComponent(q)}`),
   rateDeal: (id, stars, review) => request(`/v1/deals/${id}/rate`, { method: 'POST', body: { stars, review } }),
   sendDealMessage: (id, text) => request(`/v1/deals/${id}/messages`, { method: 'POST', body: { text } }),
 

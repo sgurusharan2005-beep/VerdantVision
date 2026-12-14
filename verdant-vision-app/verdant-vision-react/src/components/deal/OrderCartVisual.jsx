@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import { getProducePhoto } from '../../data/produceImages';
+import { coverById } from '../../data/productPhotos';
+import { useDB } from '../../context/DBContext';
 
 const SLOTS = [
   { left: '14%', top: '8%',  width: '40%', rot: -12, mass: 0.72, z: 1 },
@@ -14,6 +16,7 @@ const SLOTS = [
 
 export default function OrderCartVisual({ items = [], size = 'sm' }) {
   const vegRefs = useRef([]);
+  const { db } = useDB();
 
   const packed = useMemo(() => {
     const list = Array.isArray(items) && items.length ? items.slice(0, 8) : [];
@@ -21,12 +24,12 @@ export default function OrderCartVisual({ items = [], size = 'sm' }) {
       const slot = SLOTS[idx % SLOTS.length];
       return {
         key: it.id || `${it.name}-${idx}`,
-        src: getProducePhoto(it.name),
+        src: coverById(db, it.productId) || getProducePhoto(it.name),
         alt: it.name || 'Produce',
         slot,
       };
     });
-  }, [items]);
+  }, [items, db]);
 
   useEffect(() => {
     if (!packed.length) return;

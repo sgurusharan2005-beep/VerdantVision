@@ -3,6 +3,7 @@ import { useDB, useMe, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr } from '../../data/store';
 import { api } from '../../api/client';
+import { productCover } from '../../data/productPhotos';
 import SketchDraw from '../common/SketchDraw';
 import { ProduceGraphic, InfoIcon } from '../common/Icons';
 
@@ -60,7 +61,7 @@ export default function DealConfirm({ product, qty }) {
         <div className="qc-2d-deal-card" style={{ marginBottom: '12px', cursor: 'default' }}>
           <div className="qc-2d-deal-top">
             <div className="qc-2d-deal-thumb">
-              <ProduceGraphic name={product.name} size={42} />
+              <ProduceGraphic name={product.name} src={productCover(product)} size={42} />
             </div>
             <div className="qc-2d-deal-main">
               <div className="qc-2d-deal-title-row">

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useDB } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr } from '../../data/store';
+import { productCover } from '../../data/productPhotos';
 import { ProduceGraphic, HeartIcon, CrossIcon } from '../common/Icons';
 
 export default function WishlistSheet() {
@@ -85,7 +86,7 @@ export default function WishlistSheet() {
               >
                 <div className="qc-2d-deal-top">
                   <div className="qc-2d-deal-thumb">
-                    <ProduceGraphic name={p.name} category={p.category} size={40} />
+                    <ProduceGraphic name={p.name} src={productCover(p)} size={40} />
                   </div>
                   <div className="qc-2d-deal-main">
                     <div className="qc-2d-deal-title-row">

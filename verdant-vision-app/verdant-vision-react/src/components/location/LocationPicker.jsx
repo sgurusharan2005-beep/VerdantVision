@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useDB, useMe } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { AREAS } from '../../data/constants';
+import LocationField from './LocationField';
 import { distKm } from '../../data/store';
 import { api } from '../../api/client';
 import { PinIcon } from '../common/Icons';
@@ -11,26 +12,21 @@ export default function LocationPicker() {
   const me = useMe();
   const { closeSheet, showToast } = useUI();
 
-  const [search, setSearch] = useState('');
   const [locating, setLocating] = useState(false);
 
   const currentArea = me?.area || db.session.guestArea || 'Guindy';
 
-  const filteredAreas = AREAS.filter((a) =>
-    a.name.toLowerCase().includes(search.toLowerCase())
-  );
-
   const handleSelectArea = async (area) => {
     if (me) {
       try {
-        await api.updateMe({ area: area.name });
+        await api.updateMe({ area: area.name, lat: area.lat, lng: area.lng });
         await refreshDB();
       } catch (e) {
         showToast(e.message || 'Could not update area', 'error');
         return;
       }
     } else {
-      setSession({ guestArea: area.name });
+      setSession({ guestArea: area.name, guestSpot: area });
     }
     showToast(`Location set to ${area.name}`, 'success');
     closeSheet();
@@ -98,37 +94,7 @@ export default function LocationPicker() {
           {locating ? 'Detecting your GPS...' : 'Use My Current GPS Location'}
         </button>
 
-        {/* Search */}
-        <div className="field" style={{ marginBottom: '14px' }}>
-          <input
-            type="text"
-            className="input"
-            placeholder="Search Chennai neighbourhoods (e.g. Adyar, T. Nagar)..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-
-        {/* Areas list */}
-        <div className="menu-list" style={{ maxHeight: '340px', overflowY: 'auto' }}>
-          {filteredAreas.map((area) => (
-            <button
-              key={area.name}
-              type="button"
-              className="menu-item"
-              onClick={() => handleSelectArea(area)}
-            >
-              <div className="menu-ic"><PinIcon size={16} color="#26A541" /></div>
-              <div style={{ flex: 1 }}>
-                <div>{area.name}</div>
-                <small className="menu-sub">Chennai, Tamil Nadu</small>
-              </div>
-              {area.name === currentArea && (
-                <span className="badge badge-green">Active</span>
-              )}
-            </button>
-          ))}
-        </div>
+        <LocationField selected={currentArea} onSelect={handleSelectArea} />
       </div>
     </div>
   );
