@@ -61,6 +61,7 @@ export default function AddProduce() {
   const handlePhotoUpload = (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
+    e.target.value = ''; // so the same file can be picked again after deleting it
 
     files.forEach((file) => {
       const reader = new FileReader();
