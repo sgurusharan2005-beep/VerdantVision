@@ -48,7 +48,7 @@ npm run check:env    # verifies config, DB, storage — run it any time
 | `npm run db:import -- backup.json` | Import an admin-portal backup or the old customer localStorage JSON |
 | `npm run job -- auto-verify` / `housekeeping` | Run a scheduled job once |
 | `npm run check:env` | Validate config and every connection |
-| `npm test` | 37 integration tests against a real Postgres. Uses `DATABASE_URL` from `.env.test`; the database name must contain "test" |
+| `npm test` | 40 integration tests against a real Postgres. Uses `DATABASE_URL` from `.env.test`; the database name must contain "test" |
 
 ## Layout
 

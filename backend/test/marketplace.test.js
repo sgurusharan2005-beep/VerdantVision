@@ -1,11 +1,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { db, api, resetDb, signUp, auth, liveListing, setWallet, balances, ledgerSum, PNG, PNG_DATA_URL } from './helpers.js';
+import { db, api, resetDb, signUp, auth, liveListing, setWallet, balances, ledgerSum, setVerifyMode, PNG, PNG_DATA_URL } from './helpers.js';
 
 before(resetDb);
 after(() => db.destroy());
 
 test('listing: photo check (auto) → verified → publish → visible to buyers', async () => {
+  await setVerifyMode('auto');
   const s = await signUp({ role: 'seller', area: 'Adyar' });
   const p = (await api().post('/v1/me/products').set(auth(s.token)).send({
     name: 'Brinjal', category: 'Vegetables', images: [PNG_DATA_URL], harvestDate: new Date().toISOString(), pesticideFree: true

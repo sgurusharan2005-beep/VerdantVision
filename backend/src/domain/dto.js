@@ -2,6 +2,7 @@
    (verdant-vision-app DB.users / products / deals …), so wiring the apps to the API
    needs no data-shape changes. Also the single place that decides what is private. */
 import { catalogImageUrl } from './catalog.js';
+import { pickupCode } from '../modules/deals/pickup.js';
 
 /** The signed-in user's own account (includes wallets and contact details). */
 export const meDTO = u => u && ({
@@ -22,13 +23,13 @@ export const adminUserDTO = u => u && ({
   ...meDTO(u), blockReason: u.blockReason, blockedAt: u.blockedAt, blockedBy: u.blockedBy, demo: u.demo, lastLoginAt: u.lastLoginAt
 });
 
-/* Photos: `coverImage` is the platform's common catalogue photo for the crop (same for every
-   grower), `images` are the grower's own uploads, and `gallery` is what buyers see, in order:
-   catalogue photo first, then the grower's. Crops outside the catalogue show only their own. */
+/* Photos: `images` are the grower's own uploads and are what buyers see (`gallery`, with
+   `coverImage` = the first). The platform's catalogue photo is only a stand-in for a listing
+   that has no photo of its own. */
 export const productDTO = (p, { admin = false } = {}) => p && ({
   id: p.id, sellerId: p.sellerId, name: p.name, category: p.category, emoji: p.emoji, unit: p.unit, images: p.images,
-  catalogSlug: p.catalogSlug || null, coverImage: catalogImageUrl(p.catalogSlug),
-  gallery: [catalogImageUrl(p.catalogSlug), ...(p.images || [])].filter(Boolean),
+  catalogSlug: p.catalogSlug || null, coverImage: p.images?.[0] || catalogImageUrl(p.catalogSlug),
+  gallery: p.images?.length ? p.images : [catalogImageUrl(p.catalogSlug)].filter(Boolean),
   price: p.price, qty: p.qty, slots: p.slots, harvestDate: p.harvestDate, desc: p.description, pesticideFree: p.pesticideFree,
   methods: p.methods, status: p.status, verifyId: p.verifyId, featured: p.featured, createdAt: p.createdAt, updatedAt: p.updatedAt,
   ...(p.status === 'declined' || admin ? { declineReason: p.declineReason, reviewOutcome: p.reviewOutcome } : {}),
@@ -38,7 +39,9 @@ export const productDTO = (p, { admin = false } = {}) => p && ({
   ...(p.distanceKm != null ? { distanceKm: Math.round(p.distanceKm * 10) / 10 } : {})
 });
 
-export const dealDTO = (d, messages, { admin = false } = {}) => d && ({
+export const dealDTO = (d, messages, { admin = false, viewerId = null } = {}) => d && ({
+  // Only the buyer ever receives the code.
+  ...(d.status === 'accepted' && viewerId === d.buyerId ? { pickupCode: pickupCode(d.id) } : {}),
   id: d.id, orderGroupId: d.orderGroupId || null, buyerId: d.buyerId, sellerId: d.sellerId, productId: d.productId, name: d.name, emoji: d.emoji, unit: d.unit,
   qty: d.qty, unitPrice: d.unitPrice, amount: d.amount, fee: d.fee, status: d.status, refund: d.refund, commission: d.commission,
   rated: d.rated, review: d.reviewHidden && !admin ? null : d.review, cancelledBy: d.cancelledBy, cancelReason: d.cancelReason,

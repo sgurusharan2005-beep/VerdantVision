@@ -56,7 +56,8 @@ export async function settleAutoVerify(sellerId = null) {
   return due.length;
 }
 
-/** Create or update the photo/details step. Verified growers skip the photo check. */
+/** Create or update the photo/details step. In manual mode (the default) staff review every new
+    listing and every photo change. In automatic mode verified growers skip the check. */
 export async function submitDetails(user, input, productId = null) {
   const images = await ingestImages(user.id, input.images);
   if (!images.length) throw validation('Add at least one photo of your own harvest.', { fields: { images: 'Upload a photo you took.' } });
@@ -65,6 +66,7 @@ export async function submitDetails(user, input, productId = null) {
     let p = productId ? await trx('products').where({ id: productId, sellerId: user.id }).forUpdate().first() : null;
     if (productId && !p) throw notFound('Listing');
     if (p && p.status === 'pending') throw rule('These photos are already being checked.');
+    const previous = p;
     const fields = {
       name: input.name, category: input.category, emoji: input.emoji, images: JSON.stringify(images),
       catalogSlug: resolveCatalogSlug(input.name, input.catalogSlug),
@@ -76,7 +78,10 @@ export async function submitDetails(user, input, productId = null) {
     else [p] = await trx('products').where({ id: p.id }).update(fields).returning('*');
 
     const keepsLiveState = ['live', 'paused', 'soldout'].includes(p.status);
-    if (user.verification === 'verified') {
+    // Photos a reviewer has already seen don't need a second look.
+    const unreviewed = !previous || !['verified', 'live', 'paused', 'soldout'].includes(previous.status)
+      || images.some(img => !(previous.images || []).includes(img));
+    if (mode === 'auto' ? user.verification === 'verified' : !unreviewed) {
       if (!keepsLiveState) {
         [p] = await trx('products').where({ id: p.id }).update({ status: statusAfterVerify(p), verifyId: p.verifyId || newVerifyId() }).returning('*');
         if (p.status === 'live') await notify(trx, user.id, 'seller', '🟢', 'Listing published', `${p.name} at ₹${p.price}/${p.unit} is live for buyers nearby.`, { product: p.id });
@@ -86,7 +91,8 @@ export async function submitDetails(user, input, productId = null) {
         status: 'pending', submittedAt: trx.fn.now(), verifyMode: mode, declineReason: null, reviewOutcome: null,
         verifyAt: mode === 'auto' ? new Date(Date.now() + AUTO_VERIFY_MS) : null
       }).returning('*');
-      await trx('users').where({ id: user.id }).update({ verification: 'pending', updatedAt: trx.fn.now() });
+      // A verified grower keeps the badge while a new listing waits.
+      if (user.verification !== 'verified') await trx('users').where({ id: user.id }).update({ verification: 'pending', updatedAt: trx.fn.now() });
       if (mode !== 'auto') await notify(trx, user.id, 'seller', '🛡️', 'Photos submitted', `Your ${p.name} photos are in the manual verification queue.`, { product: p.id });
     }
     return p;

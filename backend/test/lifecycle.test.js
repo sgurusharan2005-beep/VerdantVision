@@ -4,7 +4,7 @@
    resolution with goodwill refund. Plus decline/cancel refunds and rating guards. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { db, api, resetDb, signUp, auth, createAdmin, PNG_DATA_URL, app, balances } from './helpers.js';
+import { db, api, resetDb, signUp, auth, createAdmin, PNG_DATA_URL, app, balances, approveListing } from './helpers.js';
 
 const { startRealtime, stopRealtime } = await import('../src/realtime/index.js');
 
@@ -69,7 +69,7 @@ test('marketplace lifecycle: sign-up → order → feedback → support, visible
   assert.match(sellerNote.body, /is live/, 'approval message matches what happened (already priced → live)');
   const buyerView = (await api().get('/v1/bootstrap').set(auth(buyer.token)).expect(200)).body.data.products.find(p => p.id === listing.id);
   assert.ok(buyerView, 'buyers now see the listing');
-  assert.match(buyerView.gallery[0], /catalog\/tomato\.webp$/);
+  assert.match(buyerView.gallery[0], /\/files\/products\//, "buyers see the grower's own photo");
 
   /* 5. Wallets (demo payments): buyer needs ₹10+, grower ₹20+ to accept orders */
   await api().post('/v1/wallet/topup').set(auth(buyer.token)).send({ wallet: 'buyer', amount: 50 }).expect(200);
@@ -172,7 +172,8 @@ test('declined and cancelled orders refund the buyer and release stock', async (
   const p = (await api().post('/v1/me/products').set(auth(seller.token)).send({
     name: 'Brinjal', category: 'Vegetables', images: [PNG_DATA_URL], price: 50, qty: 4, slots: ['morning'], pesticideFree: true, methods: []
   }).expect(201)).body.data;
-  assert.equal(p.status, 'live', 'verified growers publish straight away');
+  assert.equal(p.status, 'pending', 'every new listing waits for review');
+  await approveListing(p.id);
   const buyer = await signUp();
   await api().post('/v1/wallet/topup').set(auth(buyer.token)).send({ wallet: 'buyer', amount: 20 }).expect(200);
 

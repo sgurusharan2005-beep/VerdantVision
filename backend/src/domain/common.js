@@ -36,7 +36,7 @@ export async function audit(trx, ctx, action, detail = '', ref = null) {
 }
 
 /* ---------- Settings (rules, admin policies, verify mode) with a short in-process cache ---------- */
-const DEFAULTS = { rules: DEFAULT_RULES, adminConfig: DEFAULT_ADMIN_CONFIG, verifyMode: 'auto', rbac: { roles: {} }, automationState: {} };
+const DEFAULTS = { rules: DEFAULT_RULES, adminConfig: DEFAULT_ADMIN_CONFIG, verifyMode: 'manual', rbac: { roles: {} }, automationState: {} };
 const cache = new Map();
 const TTL = 5000; // ms. Multiple instances converge within 5 s of an admin change.
 

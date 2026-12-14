@@ -10,13 +10,13 @@ import { notFound, rule } from '../../lib/errors.js';
 import { DEAL_STATUSES } from '../../domain/constants.js';
 import { dealDTO } from '../../domain/dto.js';
 import { getRules } from '../../domain/common.js';
-import { requireUser } from '../../middleware/index.js';
+import { requireUser, handoverLimiter } from '../../middleware/index.js';
 import * as svc from './service.js';
 
 const r = Router();
 r.use(requireUser());
 
-const withMessages = async d => dealDTO(d, await db('deal_messages as m').leftJoin('users as u', 'u.id', 'm.fromId').where('m.dealId', d.id).orderBy('m.createdAt', 'asc').select('m.*', 'u.name as senderName'));
+const withMessages = async (d, viewerId) => dealDTO(d, await db('deal_messages as m').leftJoin('users as u', 'u.id', 'm.fromId').where('m.dealId', d.id).orderBy('m.createdAt', 'asc').select('m.*', 'u.name as senderName'), { viewerId });
 
 /* One request ({productId, qty}) or a cart checkout ({items: [...]}) — each item is its own deal with its
    own fee, processed in order; the response lists what succeeded and why any item failed. */
@@ -25,7 +25,7 @@ r.post('/', async (req, res) => {
     z.object({ items: z.array(z.object({ productId: v.id, qty: v.qty })).min(1).max(20) }),
     z.object({ productId: v.id, qty: v.qty })
   ]), req.body);
-  if (!b.items) return res.status(201).json({ data: await withMessages(await svc.createDeal(req.user, b)) });
+  if (!b.items) return res.status(201).json({ data: await withMessages(await svc.createDeal(req.user, b), req.user.id) });
   // Assign one shared orderGroupId per (checkout, seller) so multiple items from one buyer order arrive as one request
   const prodIds = [...new Set(b.items.map(it => it.productId))];
   const prodRows = await db('products').whereIn('id', prodIds).select('id', 'sellerId');
@@ -36,7 +36,7 @@ r.post('/', async (req, res) => {
     const sid = sellerByProd[it.productId];
     if (sid && !groupBySeller[sid]) groupBySeller[sid] = newId('og');
     const orderGroupId = sid ? groupBySeller[sid] : null;
-    try { created.push(await withMessages(await svc.createDeal(req.user, { ...it, orderGroupId }))); }
+    try { created.push(await withMessages(await svc.createDeal(req.user, { ...it, orderGroupId }), req.user.id)); }
     catch (e) { if (!e.status || e.status >= 500) throw e; failed.push({ productId: it.productId, code: e.code, message: e.message }); }
   }
   if (!created.length) { const e = failed[0]; return res.status(409).json({ error: { code: e.code, message: e.message, details: { failed }, requestId: req.id } }); }
@@ -56,7 +56,7 @@ r.get('/', async (req, res) => {
   // Counterparty names so lists render without extra calls.
   const ids = [...new Set(rows.flatMap(d => [d.buyerId, d.sellerId]))];
   const names = Object.fromEntries((await db('users').whereIn('id', ids).select('id', 'name', 'area')).map(u => [u.id, { name: u.name, area: u.area }]));
-  res.json({ data: rows.map(d => ({ ...dealDTO(d), buyer: names[d.buyerId], seller: names[d.sellerId] })), meta: { limit: q.limit, offset: q.offset } });
+  res.json({ data: rows.map(d => ({ ...dealDTO(d, null, { viewerId: req.user.id }), buyer: names[d.buyerId], seller: names[d.sellerId] })), meta: { limit: q.limit, offset: q.offset } });
 });
 
 r.get('/:id', async (req, res) => {
@@ -67,11 +67,11 @@ r.get('/:id', async (req, res) => {
     // Contact details are shared once the grower accepts (needed for pickup).
     db('users').where({ id: d.sellerId }).first('id', 'name', 'area', 'lat', 'lng', ...(d.status === 'accepted' ? ['mobile'] : []))
   ]);
-  res.json({ data: { ...(await withMessages(d)), buyer, seller } });
+  res.json({ data: { ...(await withMessages(d, req.user.id)), buyer, seller } });
 });
 
 for (const [action, fn] of Object.entries({ accept: svc.acceptDeal, reject: svc.rejectDeal, cancel: svc.cancelDeal, receive: svc.markReceived })) {
-  r.post(`/:id/${action}`, async (req, res) => res.json({ data: await withMessages(await fn(req.user, req.params.id)) }));
+  r.post(`/:id/${action}`, async (req, res) => res.json({ data: await withMessages(await fn(req.user, req.params.id), req.user.id) }));
 }
 
 r.post('/group/:orderGroupId/:action', async (req, res) => {
@@ -97,14 +97,20 @@ r.post('/group/:orderGroupId/:action', async (req, res) => {
   }
   const updated = [];
   for (const d of rows) {
-    updated.push(await withMessages(await fn(req.user, d.id)));
+    updated.push(await withMessages(await fn(req.user, d.id), req.user.id));
   }
   res.json({ data: updated });
 });
 
+/* The grower completes the sale with the code the buyer gives them at handover. */
+r.post('/:id/handover', handoverLimiter, async (req, res) => {
+  const { code } = parse(z.object({ code: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit pickup code') }), req.body);
+  res.json({ data: await withMessages(await svc.completeWithCode(req.user, req.params.id, code), req.user.id) });
+});
+
 r.post('/:id/rate', async (req, res) => {
   const b = parse(z.object({ stars: z.coerce.number().int().min(1).max(5), review: z.string().trim().max(500).optional() }), req.body);
-  res.json({ data: await withMessages(await svc.rateDeal(req.user, req.params.id, b)) });
+  res.json({ data: await withMessages(await svc.rateDeal(req.user, req.params.id, b), req.user.id) });
 });
 
 r.post('/:id/messages', async (req, res) => {

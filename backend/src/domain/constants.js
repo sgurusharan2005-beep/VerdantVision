@@ -81,6 +81,9 @@ export const CATEGORIES = ['Vegetables', 'Leafy Greens', 'Fruits', 'Herbs', 'Mic
 export const CAT_EMOJI = { Vegetables: '🍅', 'Leafy Greens': '🥬', Fruits: '🍌', Herbs: '🌿', Microgreens: '🌱', Other: '🌱' };
 export const SLOTS = ['morning', 'afternoon', 'evening'];
 
+/** Greater Chennai: places outside this box are not served. */
+export const CHENNAI_BOUNDS = { south: 12.75, north: 13.3, west: 79.95, east: 80.35 };
+
 /** Service areas (Chennai). Coordinates match both frontends. */
 export const AREAS = {
   Adyar: [13.0012, 80.2565], 'Anna Nagar': [13.085, 80.2101], 'Besant Nagar': [12.999, 80.2707], Chromepet: [12.9516, 80.1462],
