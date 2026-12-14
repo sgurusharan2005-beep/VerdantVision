@@ -127,9 +127,9 @@ export const markReceived = (buyer, dealId) => complete(dealId, d => {
 export const completeWithCode = (seller, dealId, code) => complete(dealId, d => {
   if (d.sellerId !== seller.id) throw forbidden('Only the grower can enter the pickup code.');
   mustBe(d.status !== 'accepted' || pickupCodeMatches(d.orderGroupId || d.id, code), "That code doesn't match. Ask the buyer to check their order.", 'WRONG_CODE');
-});
+}, { byCode: true });
 
-async function complete(dealId, authorise) {
+async function complete(dealId, authorise, { byCode = false } = {}) {
   const rules = await getRules(db);
   return db.transaction(async trx => {
     const d = await lockDeal(trx, dealId);
@@ -141,7 +141,7 @@ async function complete(dealId, authorise) {
     const balance = await moveMoney(trx, { userId: d.sellerId, wallet: 'seller', amount: -commission, title: `Commission ${pct}% · ${d.name} (${inr(d.amount)} sale)`, refType: 'deal', refId: d.id });
     const row = await update(trx, d.id, { status: 'received', receivedAt: trx.fn.now(), closedAt: trx.fn.now(), commission });
     await notify(trx, d.sellerId, 'seller', '🎉', 'Sale completed', `Handover of ${d.name} confirmed. Commission ${inr(commission)} deducted from your seller wallet.`, { deal: d.id });
-    await notify(trx, d.buyerId, 'buyer', '🧺', 'Marked as received', 'Thanks! Rate the grower to help your neighbours.', { deal: d.id });
+    await notify(trx, d.buyerId, 'buyer', '🧺', byCode ? 'Handover confirmed' : 'Marked as received', byCode ? 'The grower entered your pickup code. Rate the grower to help your neighbours.' : 'Thanks! Rate the grower to help your neighbours.', { deal: d.id });
     if (balance < rules.SELLER_MIN) await notify(trx, d.sellerId, 'seller', '⚠️', 'Seller wallet low', `Balance ${inr(balance)}. Top up to at least ${inr(rules.SELLER_MIN)} to accept new deals.`, { view: 'revenue' });
     return row;
   });
