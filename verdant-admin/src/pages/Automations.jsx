@@ -49,7 +49,7 @@ function Editor({ open, onClose, rule }) {
           <span className="lbl">Preview</span>
           <div className="phone"><div className="phone-bar"><span>9:41</span><span>Verdant Vision</span></div>
             <div className="notif"><span className="notif-ic">{f.icon}</span><div><b>{fill(f.title, { name: 'Customer', area: 'Their area' }) || 'Title'}</b><p>{fill(f.body, { name: 'Customer', area: 'Their area' })}</p><small>now</small></div></div></div>
-          <p className="hint mt-s">Preview with example values: {name} → the customer's first name, {area} → their neighbourhood.</p>
+          <p className="hint mt-s">Preview with example values: {'{name}'} → the customer's first name, {'{area}'} → their neighbourhood.</p>
         </div>
       </div>
     </Modal>
