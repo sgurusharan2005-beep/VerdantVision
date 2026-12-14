@@ -380,7 +380,7 @@ export default function AddProduce() {
                 <span style={{ color: 'var(--vv-green-dark)' }}>{inr(price * (1 - rules.COMMISSION))}</span>
               </div>
               <small style={{ color: 'var(--muted)', fontSize: '11px', marginTop: '4px' }}>
-                *Commission is deducted from your seller wallet ONLY after buyer marks received.
+                *Commission is deducted from your seller wallet ONLY after the handover is confirmed (pickup code, or the buyer marks it received).
               </small>
             </div>
 

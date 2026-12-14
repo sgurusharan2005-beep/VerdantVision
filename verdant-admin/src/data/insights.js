@@ -199,6 +199,8 @@ export function areaStats(db, days = 30) {
   db.users.forEach(u => {
     if (!u.area) return;
     const a = A(u.area);
+    // Areas found through map search aren't in AREAS: place them where their first user is.
+    if (a.lat == null && u.lat != null) { a.lat = u.lat; a.lng = u.lng; }
     if (u.roles.buyer) a.buyers++;
     if (u.roles.seller) { a.sellers++; if (u.verification === 'verified') a.verified++; }
   });

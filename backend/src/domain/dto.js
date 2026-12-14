@@ -1,7 +1,7 @@
 /* DTO mappers: database rows → the exact JSON shapes the frontends already use
    (verdant-vision-app DB.users / products / deals …), so wiring the apps to the API
    needs no data-shape changes. Also the single place that decides what is private. */
-import { catalogImageUrl } from './catalog.js';
+import { catalogImageUrl, resolveCatalogSlug } from './catalog.js';
 import { pickupCode } from '../modules/deals/pickup.js';
 
 /** The signed-in user's own account (includes wallets and contact details). */
@@ -28,8 +28,8 @@ export const adminUserDTO = u => u && ({
    that has no photo of its own. */
 export const productDTO = (p, { admin = false } = {}) => p && ({
   id: p.id, sellerId: p.sellerId, name: p.name, category: p.category, emoji: p.emoji, unit: p.unit, images: p.images,
-  catalogSlug: p.catalogSlug || null, coverImage: p.images?.[0] || catalogImageUrl(p.catalogSlug),
-  gallery: p.images?.length ? p.images : [catalogImageUrl(p.catalogSlug)].filter(Boolean),
+  catalogSlug: p.catalogSlug || null, coverImage: p.images?.[0] || catalogImageUrl(resolveCatalogSlug(p.name, p.catalogSlug)),
+  gallery: p.images?.length ? p.images : [catalogImageUrl(resolveCatalogSlug(p.name, p.catalogSlug))].filter(Boolean),
   price: p.price, qty: p.qty, slots: p.slots, harvestDate: p.harvestDate, desc: p.description, pesticideFree: p.pesticideFree,
   methods: p.methods, status: p.status, verifyId: p.verifyId, featured: p.featured, createdAt: p.createdAt, updatedAt: p.updatedAt,
   ...(p.status === 'declined' || admin ? { declineReason: p.declineReason, reviewOutcome: p.reviewOutcome } : {}),
