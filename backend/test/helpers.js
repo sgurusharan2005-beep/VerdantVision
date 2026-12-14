@@ -58,7 +58,17 @@ export async function liveListing(seller, { name = 'Tomato', price = 50, qty = 5
     name, category: 'Vegetables', unit: 'kg', images: [PNG_DATA_URL], harvestDate: new Date().toISOString(), methods: ['Compost'], pesticideFree: true,
     price, qty, slots: ['morning']
   }).expect(201);
-  return res.body.data;
+  if (res.body.data.status !== 'pending') return res.body.data;
+  await approveListing(res.body.data.id);   // stands in for the reviewer
+  return (await api().get('/v1/me/products').set(auth(seller.token)).expect(200)).body.data.find(p => p.id === res.body.data.id);
+}
+
+export const approveListing = id => db('products').where({ id }).update({ status: 'live', verifyAt: null });
+
+/** Staff review is the default; some tests exercise the automatic mode. */
+export async function setVerifyMode(mode) {
+  await db('settings').insert({ key: 'verifyMode', value: JSON.stringify(mode) }).onConflict('key').merge();
+  clearSettingsCache();
 }
 
 export const setWallet = (userId, wallet, amount) => db('users').where({ id: userId }).update({ [wallet === 'seller' ? 'sellerWallet' : 'buyerWallet']: amount });

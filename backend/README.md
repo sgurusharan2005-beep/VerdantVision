@@ -29,7 +29,7 @@ npm install
 # 2. Create the database, tables, first admin and sample marketplace
 npm run setup
 # 3. Start the API with auto-reload
-npm run dev          # → http://localhost:4000
+npm run dev          # → http://localhost:4001
 npm run check:env    # verifies config, DB, storage — run it any time
 ```
 
@@ -48,7 +48,7 @@ npm run check:env    # verifies config, DB, storage — run it any time
 | `npm run db:import -- backup.json` | Import an admin-portal backup or the old customer localStorage JSON |
 | `npm run job -- auto-verify` / `housekeeping` | Run a scheduled job once |
 | `npm run check:env` | Validate config and every connection |
-| `npm test` | 27 integration tests against a real Postgres. Uses `DATABASE_URL` from `.env.test`; the database name must contain "test" |
+| `npm test` | 40 integration tests against a real Postgres. Uses `DATABASE_URL` from `.env.test`; the database name must contain "test" |
 
 ## Layout
 

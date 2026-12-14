@@ -4,6 +4,7 @@ import { useUI } from '../../context/UIContext';
 import { inr, ago, fmtLeft } from '../../data/store';
 import { ProduceGraphic, ClockIcon, StarIcon } from '../common/Icons';
 import OrderCartVisual from './OrderCartVisual';
+import { coverById } from '../../data/productPhotos';
 
 export default function DealCard({ deal, groupDeals = null }) {
   const { db } = useDB();
@@ -78,7 +79,7 @@ export default function DealCard({ deal, groupDeals = null }) {
           <OrderCartVisual items={items} />
         ) : (
           <div className="qc-2d-deal-thumb">
-            <ProduceGraphic name={deal.name} size={40} />
+            <ProduceGraphic name={deal.name} src={coverById(db, deal.productId)} size={40} />
           </div>
         )}
 

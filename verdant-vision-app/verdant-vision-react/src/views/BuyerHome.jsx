@@ -30,7 +30,11 @@ export default function BuyerHome({ searchQuery = '' }) {
 
   // Active user location for distance calculations
   const activeAreaName = me?.area || db?.session?.guestArea || 'Guindy';
-  const activeArea = areaByName(activeAreaName) || { lat: 13.0067, lng: 80.2025, name: activeAreaName };
+  // Coordinates: the account's own, else the place a guest picked, else the listed area.
+  const spot = me?.lat != null ? me : db?.session?.guestSpot?.name === activeAreaName ? db.session.guestSpot : areaByName(activeAreaName);
+  const spotLat = spot?.lat ?? 13.0067;
+  const spotLng = spot?.lng ?? 80.2025;
+  const activeArea = useMemo(() => ({ lat: spotLat, lng: spotLng, name: activeAreaName }), [spotLat, spotLng, activeAreaName]);
   const [spotIdx, setSpotIdx] = useState(0);
   const desktopImgRef = useRef(null);
   const desktopInfoRef = useRef(null);
@@ -294,6 +298,16 @@ export default function BuyerHome({ searchQuery = '' }) {
 
     return list;
   }, [db?.products, db?.users, searchQuery, selectedCat, filters, activeArea]);
+
+  // Growers in the order their first item appears, so the chosen sort still leads.
+  const bySeller = useMemo(() => {
+    const groups = new Map();
+    for (const p of filteredProducts) {
+      if (!groups.has(p.sellerId)) groups.set(p.sellerId, { seller: db?.users?.find((u) => u.id === p.sellerId), items: [] });
+      groups.get(p.sellerId).items.push(p);
+    }
+    return [...groups.values()];
+  }, [filteredProducts, db?.users]);
 
   // Helper to render real category PNG
   const renderCategoryIcon = (key) => {
@@ -595,15 +609,31 @@ export default function BuyerHome({ searchQuery = '' }) {
           </button>
         </div>
       ) : (
-        <div className="qc-product-grid" id="produce-grid">
-          {filteredProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              userLocation={activeArea}
-              isFav={favs.includes(product.id)}
-              onToggleFav={toggleFav}
-            />
+        <div id="produce-grid">
+          {bySeller.map(({ seller, items }) => (
+            <section key={items[0].sellerId} className="vv-seller-group" aria-label={seller?.name || 'Local grower'}>
+              <header className="vv-seller-head">
+                <span className="vv-seller-avatar" aria-hidden="true">{(seller?.name || 'G')[0]}</span>
+                <div>
+                  <h3>{seller?.name || 'Local grower'}</h3>
+                  <small>
+                    {[seller?.area, seller && fmtKm(distKm(activeArea, seller)), seller?.rating > 0 && `★ ${seller.rating.toFixed(1)}`].filter(Boolean).join(' • ')}
+                  </small>
+                </div>
+                <span className="vv-seller-count">{items.length} item{items.length > 1 ? 's' : ''}</span>
+              </header>
+              <div className="qc-product-grid">
+                {items.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    userLocation={activeArea}
+                    isFav={favs.includes(product.id)}
+                    onToggleFav={toggleFav}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}

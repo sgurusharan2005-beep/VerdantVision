@@ -4,6 +4,7 @@ import { useUI } from '../context/UIContext';
 import { inr, sellerStats, ago } from '../data/store';
 import { api } from '../api/client';
 import { getCategoryPhoto } from '../data/produceImages';
+import { productCover } from '../data/productPhotos';
 import DealCard from '../components/deal/DealCard';
 import {
   PackageIcon,
@@ -372,7 +373,7 @@ export default function SellerHome({ searchQuery = '' }) {
                 <article key={p.id} className="qc-cart-item">
                   <div className="qc-cart-item-top">
                     <div className="qc-cart-item-thumb">
-                      <ProduceGraphic name={p.name} category={p.category} size={44} />
+                      <ProduceGraphic name={p.name} src={productCover(p)} size={44} />
                     </div>
                     <div className="qc-cart-item-info">
                       <div className="qc-cart-item-row">

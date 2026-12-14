@@ -22,14 +22,14 @@ verdant-vision-app/          (parent folder)
 ```bash
 cd verdant-admin
 npm install
-npm run dev      # http://localhost:5174  → admin sign-in → dashboard
+npm run dev      # http://localhost:5184  → admin sign-in → dashboard
 npm run build    # writes dist/  (deploy that folder to its own site, e.g. admin.yourdomain.com)
 npm run preview  # serve the production build locally
 ```
 
 ## Data
 
-All data comes from the Verdant Vision API ([`../backend`](../backend/)); start it first (`npm run dev` there → :4000). Vite proxies `/v1` to it in development; for a deployed build set `VITE_API_URL`.
+All data comes from the Verdant Vision API ([`../backend`](../backend/)); start it first (`npm run dev` there → :4001). Vite proxies `/v1` to it in development; for a deployed build set `VITE_API_URL`.
 
 - **Reads:** `GET /v1/admin/snapshot` gives the whole marketplace in this portal's data shape. It is cached in `src/data/store.js` and refreshed after every action, every 15 s, and on tab focus. The client-side analytics (segments, risk, forecasts) work on it unchanged.
 - **Writes:** each service in `src/services` calls one endpoint. The server checks permissions (including custom roles and overrides), business rules and maker–checker, writes in a single transaction and audits.

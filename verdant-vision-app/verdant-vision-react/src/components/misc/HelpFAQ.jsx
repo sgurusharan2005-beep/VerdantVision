@@ -32,21 +32,21 @@ export default function HelpFAQ() {
           <details>
             <summary>When does the seller pay the 15% platform commission?</summary>
             <p>
-              The 15% platform commission is deducted from the grower’s seller wallet <strong>ONLY after the buyer marks "Received"</strong> in person. If an order is never completed, no commission is charged.
+              The 15% platform commission is deducted from the grower’s seller wallet <strong>ONLY after the handover is confirmed</strong> (the grower enters the buyer’s pickup code, or the buyer marks it received). If an order is never completed, no commission is charged.
             </p>
           </details>
 
           <details>
             <summary>How do I pay for the actual produce?</summary>
             <p>
-              Produce payment is direct between the buyer and grower at pickup (via cash or direct UPI). Verdant Vision does not hold produce escrow funds, ensuring maximum transparency and zero delay for local growers.
+              Produce payment is direct between the buyer and grower at pickup (via cash or direct UPI). Pay first, then give the grower the 4-digit pickup code shown on your order. Verdant Vision does not hold produce escrow funds, ensuring maximum transparency and zero delay for local growers.
             </p>
           </details>
 
           <details>
             <summary>How do I know produce is genuinely pesticide-free?</summary>
             <p>
-              Every harvest undergoes our AI photo verification for natural growth indicators (leaf texture, natural blemishes, companion planting proof) and receives a unique traceability ID (e.g. VV-120492).
+              Our team checks the grower's photos before a listing goes live, and each listing receives a traceability ID (e.g. VV-120492).
             </p>
           </details>
         </div>

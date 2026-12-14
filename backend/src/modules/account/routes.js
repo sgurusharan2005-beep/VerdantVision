@@ -8,7 +8,7 @@ import db from '../../db/index.js';
 import { parse, v, z, page } from '../../lib/validate.js';
 import { rule, notFound } from '../../lib/errors.js';
 import { newId, shortId } from '../../lib/util.js';
-import { AREAS } from '../../domain/constants.js';
+import { locationFields, locate } from '../../domain/location.js';
 import { notify } from '../../domain/common.js';
 import { meDTO, notifDTO, ticketDTO } from '../../domain/dto.js';
 import { requireUser } from '../../middleware/index.js';
@@ -24,11 +24,12 @@ r.patch('/me', async (req, res) => {
   active(req);
   const b = parse(z.object({
     name: v.name.optional(), email: v.email.optional(),
-    area: z.string().trim().refine(a => AREAS[a], 'Unknown area').optional(),
+    area: locationFields.area.optional(), lat: locationFields.lat, lng: locationFields.lng,
     supply: supplySchema.optional()
   }).strict(), req.body);
   const patch = { ...b };
-  if (b.area) [patch.lat, patch.lng] = AREAS[b.area];
+  delete patch.lat; delete patch.lng;
+  if (b.area) Object.assign(patch, locate(b));
   if (b.supply) patch.supply = JSON.stringify(b.supply);
   const [u] = await db('users').where({ id: req.user.id }).update({ ...patch, updatedAt: db.fn.now() }).returning('*');
   res.json({ data: meDTO(u) });
@@ -40,10 +41,10 @@ r.post('/me/roles', async (req, res) => {
   const b = parse(z.object({
     role: v.role, supply: supplySchema.default([]),
     // The sign-up form may send updated profile fields along with the new role.
-    name: v.name.optional(), email: v.email.optional(), area: z.string().trim().refine(a => AREAS[a], 'Unknown area').optional()
+    name: v.name.optional(), email: v.email.optional(), area: locationFields.area.optional(), lat: locationFields.lat, lng: locationFields.lng
   }).refine(x => x.role !== 'seller' || x.supply.length > 0, { path: ['supply'], message: 'Pick at least one product you can supply' }), req.body);
   const col = b.role === 'seller' ? 'isSeller' : 'isBuyer';
-  const profile = { ...(b.name ? { name: b.name } : {}), ...(b.email ? { email: b.email } : {}), ...(b.area ? { area: b.area, lat: AREAS[b.area][0], lng: AREAS[b.area][1] } : {}) };
+  const profile = { ...(b.name ? { name: b.name } : {}), ...(b.email ? { email: b.email } : {}), ...(b.area ? locate(b) : {}) };
   if (req.user[col]) {
     if (!Object.keys(profile).length) return res.json({ data: meDTO(req.user) });
     const [row] = await db('users').where({ id: req.user.id }).update({ ...profile, updatedAt: db.fn.now() }).returning('*');

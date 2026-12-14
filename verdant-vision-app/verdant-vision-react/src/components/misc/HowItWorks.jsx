@@ -60,7 +60,7 @@ export default function HowItWorks() {
             <div>
               <strong>5. In-Person Inspection & Direct Payment:</strong>
               <div style={{ color: 'var(--muted)', fontSize: '12.5px', marginTop: '2px' }}>
-                Meet the grower, inspect freshness, and pay them directly via cash or UPI. When the buyer marks "Received", {pct}% platform commission is deducted from the grower’s wallet.
+                Meet the grower, inspect freshness, and pay them directly via cash or UPI. After paying, give the grower your 4-digit pickup code. When they enter it (or you tap "I Received &amp; Paid"), {pct}% platform commission is deducted from the grower’s wallet.
               </div>
             </div>
           </li>

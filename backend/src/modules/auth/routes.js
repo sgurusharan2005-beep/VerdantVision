@@ -12,7 +12,7 @@ import db from '../../db/index.js';
 import { parse, v, z } from '../../lib/validate.js';
 import { conflict, unauthorized, AppError } from '../../lib/errors.js';
 import { newId } from '../../lib/util.js';
-import { AREAS } from '../../domain/constants.js';
+import { locationFields, locate } from '../../domain/location.js';
 import { notify, getRules } from '../../domain/common.js';
 import { meDTO } from '../../domain/dto.js';
 import { authLimiter } from '../../middleware/index.js';
@@ -53,7 +53,7 @@ r.post('/register', authLimiter, async (req, res) => {
   const body = parse(z.object({
     registrationToken: z.string().min(10),
     name: v.name, email: v.email,
-    area: z.string().trim().refine(a => AREAS[a], 'Select your area so we can show nearby produce'),
+    ...locationFields,
     role: v.role,
     supply: supplySchema.default([])
   }).refine(b => b.role !== 'seller' || b.supply.length > 0, { path: ['supply'], message: 'Pick at least one product you can supply' }), req.body);
@@ -61,12 +61,12 @@ r.post('/register', authLimiter, async (req, res) => {
   try { ({ mobile } = jwt.verify(body.registrationToken, config.JWT_SECRET, { audience: 'register', issuer: config.JWT_ISSUER })); }
   catch { throw unauthorized('Your verification expired. Request a new code.'); }
 
-  const [lat, lng] = AREAS[body.area];
+  const { area, lat, lng } = locate(body);
   const rules = await getRules(db);
   const user = await db.transaction(async trx => {
     if (await trx('users').where({ mobile, demo: false }).first('id')) throw conflict('This number is already registered — log in instead.', 'MOBILE_TAKEN');
     const [u] = await trx('users').insert({
-      id: newId('u'), name: body.name, mobile, email: body.email, area: body.area, lat, lng,
+      id: newId('u'), name: body.name, mobile, email: body.email, area, lat, lng,
       isBuyer: body.role === 'buyer', isSeller: body.role === 'seller', supply: JSON.stringify(body.role === 'seller' ? body.supply : [])
     }).returning('*');
     await notify(trx, u.id, body.role, '👋', `Welcome to Verdant Vision, ${body.name.split(/\s+/)[0]}!`,

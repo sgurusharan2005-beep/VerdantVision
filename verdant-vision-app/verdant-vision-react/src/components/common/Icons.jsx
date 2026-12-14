@@ -701,8 +701,8 @@ export function DefaultProduceSvg({ className = '' }) {
 import { getProducePhoto } from '../../data/produceImages';
 
 // Produce Image Component that renders real photorealistic commercial PNGs
-export function ProduceGraphic({ name = '', category = '', size = 80, className = '' }) {
-  const photo = getProducePhoto(name, category);
+export function ProduceGraphic({ name = '', src = null, size = 80, className = '' }) {
+  const photo = src || getProducePhoto(name);
   return (
     <div className={`qc-real-img-wrap ${className}`} style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <img

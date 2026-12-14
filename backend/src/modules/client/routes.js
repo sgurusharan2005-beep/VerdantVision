@@ -62,7 +62,7 @@ r.get('/bootstrap', optionalUser, async (req, res) => {
     me: me ? meDTO(me) : null,
     users: [...(me ? [meDTO(me)] : []), ...people.map(publicUserDTO)],
     products: products.map(p => productDTO(p)),
-    deals: deals.map(d => dealDTO(d, msgsBy[d.id] || [])),
+    deals: deals.map(d => dealDTO(d, msgsBy[d.id] || [], { viewerId: req.user.id })),
     txns: txns.map(txnDTO),
     notifications: notifications.map(notifDTO),
     tickets: tickets.map(t => ticketDTO(t)),   // my help & support conversations (live via the 'tickets' topic)

@@ -142,6 +142,7 @@ r.post('/products/:id/decline', perm('verify.manage'), async (req, res) => {
       status: 'declined', verifyAt: null, reviewOutcome: outcome, declineReason,
       reviews: JSON.stringify([...(p.reviews || []), { outcome, by: req.admin.email, at: Date.now(), reason: b.reason, note: b.note }]), updatedAt: trx.fn.now()
     }).returning('*');
+    // (other listings keep the grower verified)
     const stillVerified = await trx('products').where({ sellerId: p.sellerId }).whereIn('status', ['verified', 'live', 'paused', 'soldout']).first('id');
     if (!stillVerified) await trx('users').where({ id: p.sellerId }).update({ verification: 'none', updatedAt: trx.fn.now() });
     if (b.kind === 'reject') await notify(trx, p.sellerId, 'seller', '🚫', 'Listing not approved', `We can't approve your ${p.name}: ${declineReason}. Contact support if you think this is a mistake.`, { product: p.id });

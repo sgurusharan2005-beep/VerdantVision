@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useDB } from '../../context/DBContext';
-import { useUI } from '../../context/UIContext';
+import { useUI, useBackStep } from '../../context/UIContext';
 import { api, setToken } from '../../api/client';
 import { AlertCircleIcon, InfoIcon } from '../common/Icons';
 
@@ -10,6 +10,7 @@ export default function Login({ onDone }) {
 
   const [mobile, setMobile] = useState('');
   const [step, setStep] = useState(1);
+  useBackStep(step === 2, () => setStep(1));
   const [demoOtp, setDemoOtp] = useState(''); // only when the server echoes the code (development)
   const [enteredOtp, setEnteredOtp] = useState('');
   const [busy, setBusy] = useState(false);

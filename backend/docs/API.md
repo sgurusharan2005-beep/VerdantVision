@@ -1,6 +1,6 @@
 # API reference (v1)
 
-Base URL: `http://localhost:4000` (dev). Send and receive JSON.
+Base URL: `http://localhost:4001` (dev). Send and receive JSON.
 
 ## Conventions
 

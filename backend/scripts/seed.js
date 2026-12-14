@@ -32,7 +32,7 @@ async function seedAdmins() {
 }
 
 async function seedSettings() {
-  for (const [key, value] of [['rules', DEFAULT_RULES], ['adminConfig', DEFAULT_ADMIN_CONFIG], ['verifyMode', 'auto']]) {
+  for (const [key, value] of [['rules', DEFAULT_RULES], ['adminConfig', DEFAULT_ADMIN_CONFIG], ['verifyMode', 'manual']]) {
     await db('settings').insert({ key, value: JSON.stringify(value), updatedBy: 'seed' }).onConflict('key').ignore();
   }
   // Admin-portal defaults (same as verdant-admin/src/data/automations.js). All start switched off.

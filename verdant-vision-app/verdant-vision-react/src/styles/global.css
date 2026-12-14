@@ -8773,3 +8773,43 @@ main {
     align-items: start;
   }
 }
+
+/* ---------- Feedback round: accent colour, readability, grouping ---------- */
+:root {
+  --vv-accent: #B45309;        /* warm terracotta-amber; 5:1 on white */
+  --vv-accent-soft: #FFF7ED;
+  --vv-accent-line: #FDBA74;
+}
+
+/* Third colour: counts, highlights and unread markers stand apart from the green. */
+.qc-dot-badge, .qc-wish-badge { background: var(--vv-accent); color: #fff; }
+.qc-hero-highlight { background: var(--vv-accent); }
+.qc-count-tag, .vv-seller-count { background: var(--vv-accent-soft); color: var(--vv-accent); border: 1px solid var(--vv-accent-line); }
+
+/* Grower sections */
+.vv-seller-group { margin-bottom: 22px; }
+.vv-seller-head { display: flex; align-items: center; gap: 10px; margin: 0 12px 10px; padding-bottom: 8px; border-bottom: 2px solid var(--vv-accent-line); }
+.vv-seller-head h3 { margin: 0; font-size: 15px; font-weight: 800; }
+.vv-seller-head small { color: #475569; font-size: 12px; }
+.vv-seller-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--vv-accent); color: #fff; font-weight: 800; }
+.vv-seller-count { margin-left: auto; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+
+/* Notifications: larger text, each one its own card */
+.sheet .notif { gap: 14px; padding: 16px; margin-bottom: 12px; border: 1px solid #E2E8F0; border-radius: 14px; }
+.sheet .notif.unread { border-left: 4px solid var(--vv-accent); background: var(--vv-accent-soft); }
+.sheet .notif .n-ic { width: 46px; height: 46px; flex: none; }
+.sheet .notif-title { font-size: 16px; line-height: 1.35; }
+.sheet .notif-body { font-size: 14.5px; line-height: 1.5; margin-top: 4px; }
+.sheet .notif-when { font-size: 12.5px; margin-top: 6px; }
+
+.vv-pickup-code { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 14px; margin-bottom: 12px; border: 2px dashed var(--vv-accent); border-radius: 14px; background: var(--vv-accent-soft); }
+.vv-pickup-code > span, .vv-pickup-code label { font-size: 13px; font-weight: 700; color: #7C2D12; }
+.vv-pickup-code strong { font-size: 34px; letter-spacing: 10px; color: #7C2D12; }
+.vv-pickup-code small { font-size: 12px; color: #7C2D12; }
+
+/* Desktop: the search box stands out from the green bar */
+@media (min-width: 768px) {
+  .qc-topbar .qc-search-box { background: #fff; border: 2px solid var(--vv-green-dark); box-shadow: 0 6px 18px rgba(15, 41, 26, .18); }
+  .qc-topbar .qc-search-box:focus-within { border-color: var(--vv-accent); box-shadow: 0 0 0 3px var(--vv-accent-line); }
+}
+

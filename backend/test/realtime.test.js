@@ -45,41 +45,29 @@ test('catalogue: crop names map to one common photo (English + Tamil names)', ()
   assert.equal(resolveCatalogSlug('Thakkali'), 'tomato');
   assert.equal(resolveCatalogSlug('Fresh Curry Leaves'), 'curry_leaves');
   assert.equal(resolveCatalogSlug('Radish Microgreens'), 'microgreens');
-  assert.equal(resolveCatalogSlug('Okra'), null);
-  assert.equal(resolveCatalogSlug('Okra', 'brinjal'), 'brinjal', 'an explicit slug from the app wins');
-  assert.equal(resolveCatalogSlug('Okra', 'not-a-slug'), null);
+  assert.equal(resolveCatalogSlug('Onion', 'tomato'), 'onion', 'the title beats a slug left over from the picker');
+  assert.equal(resolveCatalogSlug('Jackfruit'), null);
+  assert.equal(resolveCatalogSlug('Jackfruit', 'brinjal'), 'brinjal');
+  assert.equal(resolveCatalogSlug('Jackfruit', 'not-a-slug'), null);
 });
 
-test('catalogue: buyers see the common photo first, then the grower\'s own', async () => {
+test("catalogue: buyers see the grower's own photo; the catalogue photo is only a stand-in", async () => {
   const s = await signUp({ role: 'seller' });
   const p = await liveListing(s, { name: 'Tomato' });
   assert.equal(p.catalogSlug, 'tomato');
-  assert.match(p.coverImage, /\/catalog\/tomato\.webp$/);
-  assert.equal(p.gallery.length, 2);
-  assert.equal(p.gallery[0], p.coverImage);
-  assert.equal(p.gallery[1], p.images[0]);
-  assert.equal(p.images.length, 1, 'only the grower\'s photo is stored on the listing');
-
-  // Re-saving with the gallery (catalogue URL included) must not copy the catalogue photo into the listing.
-  const upd = await api().put(`/v1/me/products/${p.id}`).set(auth(s.token)).send({
-    name: 'Tomato', category: 'Vegetables', images: p.gallery, pesticideFree: true, methods: []
-  }).expect(200);
-  assert.deepEqual(upd.body.data.images, p.images);
+  assert.deepEqual(p.gallery, p.images);
+  assert.equal(p.coverImage, p.images[0]);
 
   // Only the catalogue photo is not enough: a grower must show their own harvest.
-  await api().post('/v1/me/products').set(auth(s.token)).send({
-    name: 'Tomato', category: 'Vegetables', images: [p.coverImage], pesticideFree: true, methods: []
-  }).expect(422);
-
-  // Crops outside the catalogue show only the grower's photos.
-  const okra = (await api().post('/v1/me/products').set(auth(s.token)).send({
-    name: 'Okra', category: 'Vegetables', images: [PNG_DATA_URL], pesticideFree: true, methods: [], price: 40, qty: 2, slots: ['morning']
-  }).expect(201)).body.data;
-  assert.equal(okra.coverImage, null);
-  assert.deepEqual(okra.gallery, okra.images);
-
   const meta = (await api().get('/v1/meta').expect(200)).body.data;
-  assert.ok(meta.catalog.some(c => c.slug === 'tomato' && c.image.endsWith('/catalog/tomato.webp')));
+  const stock = meta.catalog.find(c => c.slug === 'tomato').image;
+  await api().post('/v1/me/products').set(auth(s.token)).send({ name: 'Tomato', category: 'Vegetables', images: [stock], pesticideFree: true, methods: [] }).expect(422);
+
+  // A crop without a bundled picture never borrows another crop's.
+  const onion = await liveListing(s, { name: 'Onion' });
+  assert.equal(onion.catalogSlug, 'onion');
+  assert.deepEqual(onion.gallery, onion.images);
+  assert.equal(meta.catalog.find(c => c.slug === 'onion').image, null);
 });
 
 test('realtime: database writes reach the right streams, and only those', async () => {

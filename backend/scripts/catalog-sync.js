@@ -10,17 +10,17 @@ import { readFile, access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import config from '../src/config/index.js';
 import { storage } from '../src/adapters/storage.js';
-import { CATALOG_SLUGS, catalogImageKey } from '../src/domain/catalog.js';
+import { PHOTO_SLUGS, catalogImageKey } from '../src/domain/catalog.js';
 
 const dir = resolve(config.rootDir, 'assets/catalog');
 const s = await storage();
 let ok = 0, missing = [];
-for (const slug of CATALOG_SLUGS) {
+for (const slug of PHOTO_SLUGS) {
   const file = resolve(dir, `${slug}.webp`);
   try { await access(file); } catch { missing.push(slug); continue; }
   const { url } = await s.put(catalogImageKey(slug), await readFile(file), 'image/webp');
   ok++;
   console.log(`  ✓ ${slug.padEnd(14)} ${url}`);
 }
-console.log(`✓ ${ok}/${CATALOG_SLUGS.length} catalogue photos uploaded to ${s.name} storage`);
+console.log(`✓ ${ok}/${PHOTO_SLUGS.length} catalogue photos uploaded to ${s.name} storage`);
 if (missing.length) { console.error(`✗ Missing files in assets/catalog: ${missing.join(', ')}`); process.exitCode = 1; }

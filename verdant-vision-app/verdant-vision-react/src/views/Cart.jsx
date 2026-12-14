@@ -6,6 +6,7 @@ import { inr } from '../data/store';
 import { api } from '../api/client';
 import DealCard from '../components/deal/DealCard';
 import { CartIcon, PackageIcon, EmptyBasketSvg, EmptyOrdersSvg, ProduceGraphic } from '../components/common/Icons';
+import { productCover } from '../data/productPhotos';
 
 export default function Cart() {
   const { db, syncCart, refreshDB } = useDB();
@@ -200,7 +201,7 @@ export default function Cart() {
                       <div className="qc-crate-token-img">
                         <ProduceGraphic
                           name={item.product.name}
-                          category={item.product.category}
+                          src={productCover(item.product)}
                           size={44}
                         />
                       </div>
@@ -219,7 +220,7 @@ export default function Cart() {
                       <div className="qc-cart-item-thumb">
                         <ProduceGraphic
                           name={item.product.name}
-                          category={item.product.category}
+                          src={productCover(item.product)}
                           size={44}
                         />
                       </div>
