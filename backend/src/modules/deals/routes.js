@@ -16,7 +16,16 @@ import * as svc from './service.js';
 const r = Router();
 r.use(requireUser());
 
+const handoverBody = z.object({ code: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit pickup code') });
+
 const withMessages = async (d, viewerId) => dealDTO(d, await db('deal_messages as m').leftJoin('users as u', 'u.id', 'm.fromId').where('m.dealId', d.id).orderBy('m.createdAt', 'asc').select('m.*', 'u.name as senderName'), { viewerId });
+
+async function removeFromCart(userId, productIds) {
+  const cart = await db('carts').where({ userId }).first('items');
+  if (!cart) return;
+  const items = (cart.items || []).filter(i => !productIds.includes(i.productId));
+  await db('carts').where({ userId }).update({ items: JSON.stringify(items), updatedAt: db.fn.now() });
+}
 
 /* One request ({productId, qty}) or a cart checkout ({items: [...]}) — each item is its own deal with its
    own fee, processed in order; the response lists what succeeded and why any item failed. */
@@ -31,14 +40,23 @@ r.post('/', async (req, res) => {
   const prodRows = await db('products').whereIn('id', prodIds).select('id', 'sellerId');
   const sellerByProd = Object.fromEntries(prodRows.map(p => [p.id, p.sellerId]));
   const groupBySeller = {};
-  const created = [], failed = [];
-  for (const it of b.items) {
-    const sid = sellerByProd[it.productId];
-    if (sid && !groupBySeller[sid]) groupBySeller[sid] = newId('og');
-    const orderGroupId = sid ? groupBySeller[sid] : null;
-    try { created.push(await withMessages(await svc.createDeal(req.user, { ...it, orderGroupId }), req.user.id)); }
-    catch (e) { if (!e.status || e.status >= 500) throw e; failed.push({ productId: it.productId, code: e.code, message: e.message }); }
+  const sent = [], failed = [];
+  try {
+    for (const it of b.items) {
+      const sid = sellerByProd[it.productId];
+      if (sid && !groupBySeller[sid]) groupBySeller[sid] = newId('og');
+      const orderGroupId = sid ? groupBySeller[sid] : null;
+      try { sent.push(await svc.createDeal(req.user, { ...it, orderGroupId }, { silent: true })); }
+      catch (e) { if (!e.status || e.status >= 500) throw e; failed.push({ productId: it.productId, code: e.code, message: e.message }); }
+    }
+  } finally {
+    for (const orderGroupId of Object.values(groupBySeller)) {
+      const rows = sent.filter(d => d.orderGroupId === orderGroupId);
+      if (rows.length) await svc.announce.requested(db, rows);
+    }
+    if (sent.length) await removeFromCart(req.user.id, sent.map(d => d.productId));
   }
+  const created = await many(sent, req.user.id);
   if (!created.length) { const e = failed[0]; return res.status(409).json({ error: { code: e.code, message: e.message, details: { failed }, requestId: req.id } }); }
   res.status(201).json({ data: created, meta: { failed } });
 });
@@ -74,6 +92,39 @@ for (const [action, fn] of Object.entries({ accept: svc.acceptDeal, reject: svc.
   r.post(`/:id/${action}`, async (req, res) => res.json({ data: await withMessages(await fn(req.user, req.params.id), req.user.id) }));
 }
 
+/* Run one action on every item of an order, then tell each side once. If an item fails
+   part-way, the ones that did go through are still announced. */
+async function forEachItem(rows, act, tell) {
+  const done = [];
+  try {
+    for (const d of rows) done.push(await act(d));
+  } finally {
+    if (done.length) await tell(db, done);
+  }
+  return done;
+}
+const openItems = async (where) => {
+  const rows = await db('deals').where({ ...where, status: 'accepted' }).orderBy('createdAt', 'asc');
+  if (!rows.length) throw notFound('Order');
+  return rows;
+};
+const many = (rows, viewerId) => Promise.all(rows.map(d => withMessages(d, viewerId)));
+
+/* The grower completes a whole order with the buyer's code… */
+r.post('/group/:orderGroupId/handover', handoverLimiter, async (req, res) => {
+  const { code } = parse(handoverBody, req.body);
+  const rows = await openItems({ orderGroupId: req.params.orderGroupId, sellerId: req.user.id });
+  const done = await forEachItem(rows, d => svc.completeWithCode(req.user, d.id, code, { silent: true }), (t, x) => svc.announce.completed(t, x, { byCode: true }));
+  res.json({ data: await many(done, req.user.id) });
+});
+
+/* …or the buyer confirms receipt of it. */
+r.post('/group/:orderGroupId/receive', async (req, res) => {
+  const rows = await openItems({ orderGroupId: req.params.orderGroupId, buyerId: req.user.id });
+  const done = await forEachItem(rows, d => svc.markReceived(req.user, d.id, { silent: true }), svc.announce.completed);
+  res.json({ data: await many(done, req.user.id) });
+});
+
 r.post('/group/:orderGroupId/:action', async (req, res) => {
   const action = req.params.action;
   if (!['accept', 'reject'].includes(action)) throw notFound('Action');
@@ -95,16 +146,13 @@ r.post('/group/:orderGroupId/:action', async (req, res) => {
       );
     }
   }
-  const updated = [];
-  for (const d of rows) {
-    updated.push(await withMessages(await fn(req.user, d.id), req.user.id));
-  }
-  res.json({ data: updated });
+  const done = await forEachItem(rows, d => fn(req.user, d.id, { silent: true }), action === 'accept' ? svc.announce.accepted : svc.announce.rejected);
+  res.json({ data: await many(done, req.user.id) });
 });
 
 /* The grower completes the sale with the code the buyer gives them at handover. */
 r.post('/:id/handover', handoverLimiter, async (req, res) => {
-  const { code } = parse(z.object({ code: z.string().trim().regex(/^\d{4}$/, 'Enter the 4-digit pickup code') }), req.body);
+  const { code } = parse(handoverBody, req.body);
   res.json({ data: await withMessages(await svc.completeWithCode(req.user, req.params.id, code), req.user.id) });
 });
 

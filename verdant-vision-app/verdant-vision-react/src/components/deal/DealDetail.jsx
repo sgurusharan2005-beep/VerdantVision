@@ -48,7 +48,12 @@ export default function DealDetail({ deal, groupDeals = null }) {
   }, [db?.deals, currentDeal, groupDeals]);
 
   const isMultiOrder = orderItems.length > 1;
-  const totalOrderAmount = orderItems.reduce((sum, it) => sum + (it.amount || 0), 0);
+  const orderTotal = (pick) => Math.round(orderItems.reduce((sum, it) => sum + (Number(pick(it)) || 0), 0) * 100) / 100;
+  const totalOrderAmount = orderTotal((it) => it.amount);
+  // Each item carries its own fee, commission and refund: the ledger shows the order's totals.
+  const totalFee = orderTotal((it) => it.fee || rules.DEAL_FEE);
+  const totalCommission = orderTotal((it) => it.commission);
+  const totalRefund = orderTotal((it) => it.refund);
 
   const dbBuyer = db.users.find((u) => u.id === currentDeal.buyerId);
   const dbSeller = db.users.find((u) => u.id === currentDeal.sellerId);
@@ -179,7 +184,8 @@ export default function DealDetail({ deal, groupDeals = null }) {
   const handleHandover = async (e) => {
     e.preventDefault();
     try {
-      for (const it of openItems) await api.handover(it.id, code);
+      if (currentDeal.orderGroupId) await api.handoverGroup(currentDeal.orderGroupId, code);
+      else await api.handover(currentDeal.id, code);
       setCode('');
       showToast('Handover confirmed. Sale completed!', 'success');
     } catch (err) {
@@ -194,7 +200,8 @@ export default function DealDetail({ deal, groupDeals = null }) {
     const amount = openItems.reduce((sum, it) => sum + (it.amount || 0), 0);
     if (!window.confirm(`Confirm you received and paid for this order (${inr(amount)})? ${pct}% platform commission (${inr(amount * rules.COMMISSION)}) will be deducted from the grower's wallet.`)) return;
     try {
-      for (const it of openItems) await api.markReceived(it.id);
+      if (currentDeal.orderGroupId) await api.markGroupReceived(currentDeal.orderGroupId);
+      else await api.markReceived(currentDeal.id);
       await refreshDB();
       showToast('Deal marked as Received! Please share your feedback.', 'success');
     } catch (e) {
@@ -352,18 +359,18 @@ export default function DealDetail({ deal, groupDeals = null }) {
           </div>
           <div className="qc-2d-ledger-row">
             <span>Deal Fee (Paid by buyer)</span>
-            <strong>{inr(currentDeal.fee || rules.DEAL_FEE)}</strong>
+            <strong>{inr(totalFee)}</strong>
           </div>
-          {currentDeal.commission > 0 && (
+          {totalCommission > 0 && (
             <div className="qc-2d-ledger-row">
               <span>Platform Fee {Math.round(rules.COMMISSION * 100)}% (Grower wallet)</span>
-              <strong style={{ color: '#64748B' }}>−{inr(currentDeal.commission)}</strong>
+              <strong style={{ color: '#64748B' }}>−{inr(totalCommission)}</strong>
             </div>
           )}
-          {currentDeal.refund > 0 && (
+          {totalRefund > 0 && (
             <div className="qc-2d-ledger-row">
               <span>Refund to Buyer</span>
-              <strong style={{ color: '#15803D' }}>+{inr(currentDeal.refund)}</strong>
+              <strong style={{ color: '#15803D' }}>+{inr(totalRefund)}</strong>
             </div>
           )}
         </div>
