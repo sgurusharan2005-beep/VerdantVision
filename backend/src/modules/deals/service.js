@@ -42,6 +42,15 @@ export const announce = {
     const [{ buyerId, id }] = rows;
     await notify(trx, buyerId, 'buyer', '↩️', 'Deal declined', `The grower couldn't take this request. ${inr(total(rows, 'refund'))} deal fee refunded to your wallet.`, { deal: id });
   },
+  async cancelled(trx, rows) {
+    const [{ buyerId, sellerId, id, cancelledBy }] = rows, refund = total(rows, 'refund');
+    if (cancelledBy === 'buyer') {
+      await notify(trx, sellerId, 'seller', '🚫', 'Deal cancelled by buyer', `${await nameOf(trx, buyerId)} cancelled the request for ${listed(rows)}.`, { deal: id });
+      await notify(trx, buyerId, 'buyer', '🚫', 'Deal cancelled', `${inr(refund)} refunded. ${inr(round2(total(rows, 'fee') - refund))} is retained as the platform fee.`, { deal: id });
+    } else {
+      await notify(trx, buyerId, 'buyer', '🚫', 'Grower cancelled the deal', `${inr(refund)} deal fee refunded to your wallet.`, { deal: id });
+    }
+  },
   async completed(trx, rows, { byCode = false } = {}) {
     const [{ buyerId, sellerId, id }] = rows;
     const rules = await getRules(db);
@@ -124,7 +133,7 @@ export async function rejectDeal(seller, dealId, { silent = false } = {}) {
   });
 }
 
-export async function cancelDeal(user, dealId) {
+export async function cancelDeal(user, dealId, { silent = false } = {}) {
   const rules = await getRules(db);
   return db.transaction(async trx => {
     const d = await lockDeal(trx, dealId);
@@ -139,13 +148,7 @@ export async function cancelDeal(user, dealId) {
     }
     if (refund > 0) await moveMoney(trx, { userId: d.buyerId, wallet: 'buyer', amount: refund, title: `Refund · deal cancelled (${d.name})`, refType: 'deal', refId: d.id });
     const row = await update(trx, d.id, { status: 'cancelled', cancelledBy: by, closedAt: trx.fn.now(), refund });
-    const buyer = await trx('users').where({ id: d.buyerId }).first('name');
-    if (by === 'buyer') {
-      await notify(trx, d.sellerId, 'seller', '🚫', 'Deal cancelled by buyer', `${buyer.name} cancelled the request for ${d.name}.`, { deal: d.id });
-      await notify(trx, d.buyerId, 'buyer', '🚫', 'Deal cancelled', `${inr(refund)} refunded. ${inr(d.fee - refund)} is retained as the platform fee.`, { deal: d.id });
-    } else {
-      await notify(trx, d.buyerId, 'buyer', '🚫', 'Grower cancelled the deal', `${inr(refund)} deal fee refunded to your wallet.`, { deal: d.id });
-    }
+    if (!silent) await announce.cancelled(trx, [row]);
     return row;
   });
 }

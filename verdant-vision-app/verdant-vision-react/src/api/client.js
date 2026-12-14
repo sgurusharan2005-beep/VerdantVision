@@ -126,6 +126,7 @@ export const api = {
   acceptDealGroup: (orderGroupId) => request(`/v1/deals/group/${orderGroupId}/accept`, { method: 'POST' }),
   rejectDealGroup: (orderGroupId) => request(`/v1/deals/group/${orderGroupId}/reject`, { method: 'POST' }),
   cancelDeal: (id) => request(`/v1/deals/${id}/cancel`, { method: 'POST' }),
+  cancelDealGroup: (orderGroupId) => request(`/v1/deals/group/${orderGroupId}/cancel`, { method: 'POST' }),
   markReceived: (id) => request(`/v1/deals/${id}/receive`, { method: 'POST' }),
   handover: (id, code) => request(`/v1/deals/${id}/handover`, { method: 'POST', body: { code } }),
   handoverGroup: (orderGroupId, code) => request(`/v1/deals/group/${orderGroupId}/handover`, { method: 'POST', body: { code } }),

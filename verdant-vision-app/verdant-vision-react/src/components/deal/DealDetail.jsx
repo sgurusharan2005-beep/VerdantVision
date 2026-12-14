@@ -160,19 +160,25 @@ export default function DealDetail({ deal, groupDeals = null }) {
     }
   };
 
-  // Handle Cancel (Buyer or Seller)
+  // Handle Cancel (Buyer or Seller): calls off every open item of the order.
+  const cancellable = orderItems.filter((it) => it.status === 'pending' || it.status === 'accepted');
+  const cancelFees = cancellable.reduce((sum, it) => sum + (Number(it.fee) || rules.DEAL_FEE), 0);
+  const cancelRefund = cancellable.length * rules.CANCEL_REFUND;
+  const sellerCancelRefund = cancellable.length * rules.SELLER_CANCEL_REFUND;
   const handleCancel = async () => {
-    const retained = Math.max(0, (currentDeal.fee || rules.DEAL_FEE) - rules.CANCEL_REFUND);
+    const what = cancellable.length > 1 ? `all ${cancellable.length} items in this order` : 'this deal';
     const msg = isBuyer
-      ? `Cancel this deal? You will receive a ${inr(rules.CANCEL_REFUND)} refund (${inr(retained)} retained).`
-      : `Cancel this deal? The buyer will receive a ${inr(rules.SELLER_CANCEL_REFUND)} refund.`;
+      ? `Cancel ${what}? You will receive a ${inr(cancelRefund)} refund (${inr(Math.max(0, cancelFees - cancelRefund))} retained).`
+      : `Cancel ${what}? The buyer will receive a ${inr(sellerCancelRefund)} refund.`;
     if (!window.confirm(msg)) return;
     try {
-      await api.cancelDeal(currentDeal.id);
-      await refreshDB();
-      showToast(`Deal cancelled. Refund credited to ${isBuyer ? 'your' : "buyer's"} wallet.`, 'info');
+      if (currentDeal.orderGroupId) await api.cancelDealGroup(currentDeal.orderGroupId);
+      else await api.cancelDeal(currentDeal.id);
+      showToast(`${cancellable.length > 1 ? 'Order' : 'Deal'} cancelled. Refund credited to ${isBuyer ? 'your' : "buyer's"} wallet.`, 'info');
     } catch (e) {
       showToast(e.message || 'Could not cancel deal', 'error');
+    } finally {
+      await refreshDB();
     }
   };
 
@@ -301,8 +307,8 @@ export default function DealDetail({ deal, groupDeals = null }) {
             <div>
               <strong>{rules.CANCEL_HOURS}-Hour Protection:</strong> {fmtLeft(timeLeft)} remaining.{' '}
               {isBuyer
-                ? `Cancel now for a ${inr(rules.CANCEL_REFUND)} refund.`
-                : `Buyer gets a ${inr(rules.SELLER_CANCEL_REFUND)} refund if cancelled.`}
+                ? `Cancel now for a ${inr(cancelRefund)} refund.`
+                : `Buyer gets a ${inr(sellerCancelRefund)} refund if cancelled.`}
             </div>
           </div>
         )}
@@ -565,12 +571,12 @@ export default function DealDetail({ deal, groupDeals = null }) {
             <div className="qc-2d-deal-sec-row">
               {showPrimaryAccept && (
                 <button type="button" className="qc-2d-btn-danger" onClick={handleReject}>
-                  Decline (Refund {inr(rules.REJECT_REFUND)})
+                  Decline (Refund {inr(orderItems.filter((it) => it.status === 'pending').length * rules.REJECT_REFUND)})
                 </button>
               )}
               {canCancel && (
                 <button type="button" className="qc-2d-btn-outline" onClick={handleCancel}>
-                  Cancel Deal {isBuyer ? `(${inr(rules.CANCEL_REFUND)})` : ''}
+                  {cancellable.length > 1 ? 'Cancel Order' : 'Cancel Deal'} {isBuyer ? `(${inr(cancelRefund)})` : ''}
                 </button>
               )}
             </div>

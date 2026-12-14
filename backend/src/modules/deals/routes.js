@@ -125,6 +125,18 @@ r.post('/group/:orderGroupId/receive', async (req, res) => {
   res.json({ data: await many(done, req.user.id) });
 });
 
+/* Either side calls off the whole order. */
+r.post('/group/:orderGroupId/cancel', async (req, res) => {
+  const rows = await db('deals')
+    .where({ orderGroupId: req.params.orderGroupId })
+    .where(x => x.where({ buyerId: req.user.id }).orWhere({ sellerId: req.user.id }))
+    .whereIn('status', ['pending', 'accepted'])
+    .orderBy('createdAt', 'asc');
+  if (!rows.length) throw notFound('Order');
+  const done = await forEachItem(rows, d => svc.cancelDeal(req.user, d.id, { silent: true }), svc.announce.cancelled);
+  res.json({ data: await many(done, req.user.id) });
+});
+
 r.post('/group/:orderGroupId/:action', async (req, res) => {
   const action = req.params.action;
   if (!['accept', 'reject'].includes(action)) throw notFound('Action');
