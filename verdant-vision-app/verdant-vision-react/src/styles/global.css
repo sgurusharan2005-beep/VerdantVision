@@ -8783,7 +8783,7 @@ main {
 
 /* Third colour: counts, highlights and unread markers stand apart from the green. */
 .qc-dot-badge, .qc-wish-badge { background: var(--vv-accent); color: #fff; }
-.qc-hero-highlight { color: var(--vv-accent); }
+.qc-hero-highlight { background: var(--vv-accent); }
 .qc-count-tag, .vv-seller-count { background: var(--vv-accent-soft); color: var(--vv-accent); border: 1px solid var(--vv-accent-line); }
 
 /* Grower sections */
