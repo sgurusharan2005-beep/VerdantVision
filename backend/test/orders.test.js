@@ -89,3 +89,32 @@ test('declining an order sends the buyer one notice with the total refund', asyn
   assert.deepEqual(n.buyer, ['Deal declined']);
   assert.match(n.rows[0].body, /₹4 deal fee refunded/);
 });
+
+test('the buyer cancels a whole order: every item, stock returned, one notice each', async () => {
+  const o = await order();
+  await api().post(`/v1/deals/group/${o.group}/accept`).set(auth(o.s.token)).expect(200);
+  await notices(o);
+  await api().post(`/v1/deals/group/${o.group}/cancel`).set(auth(o.b.token)).expect(200);
+  assert.deepEqual(await statuses(o.deals), ['cancelled', 'cancelled']);
+  assert.equal((await balances(o.b.user.id)).buyerWallet, 48);   // 50 - ₹4 fees + ₹1 back per item
+  const stock = await db('products').whereIn('id', o.deals.map(d => d.productId));
+  assert.deepEqual(stock.map(p => Number(p.qty)), [5, 5]);
+  const n = await notices(o);
+  assert.deepEqual([n.seller, n.buyer], [['Deal cancelled by buyer'], ['Deal cancelled']]);
+  assert.match(n.rows.find(x => x.userId === o.b.user.id).body, /₹2 refunded\. ₹2 is retained/);
+  await api().post(`/v1/deals/group/${o.group}/cancel`).set(auth(o.b.token)).expect(404);
+});
+
+test('the grower cancels a whole order; a stranger cannot', async () => {
+  const o = await order();
+  const stranger = await signUp();
+  await notices(o);
+  await api().post(`/v1/deals/group/${o.group}/cancel`).set(auth(stranger.token)).expect(404);
+  assert.deepEqual(await statuses(o.deals), ['pending', 'pending']);
+  await api().post(`/v1/deals/group/${o.group}/cancel`).set(auth(o.s.token)).expect(200);
+  assert.deepEqual(await statuses(o.deals), ['cancelled', 'cancelled']);
+  assert.equal((await balances(o.b.user.id)).buyerWallet, 50);
+  const n = await notices(o);
+  assert.deepEqual([n.seller, n.buyer], [[], ['Grower cancelled the deal']]);
+  assert.match(n.rows[0].body, /₹4 deal fee refunded/);
+});
