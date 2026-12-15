@@ -2,10 +2,10 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useDB, getSnapshot } from '../data/store';
 import { useAuth } from '../context/AuthContext';
 import { RULE_FIELDS, DEFAULT_SETTINGS, DEFAULT_ADMIN_CONFIG, PERMISSIONS, getRoles } from '../data/constants';
-import { saveRules, validateRules, savePolicies, addAdmin, updateAdmin, setAdminOverrides, saveRolePermissions, createRole, deleteRole, resetRbacDefaults, setPassword, passwordProblem, restoreBackup, logBackup } from '../services/settingsService';
+import { saveRules, validateRules, savePolicies, addAdmin, updateAdmin, setAdminOverrides, saveRolePermissions, createRole, deleteRole, resetRbacDefaults, setPassword, passwordProblem, restoreBackup, logBackup, getSystemStatus, runSystemJob } from '../services/settingsService';
 import { round2, fmtDateTime, ago, todayISO } from '../lib/format';
 import { download } from '../lib/files';
-import { PageHead, Card, Tabs, Field, Button, Banner, Chip, Modal, Segmented, ConfirmDialog, useAction } from '../components/ui';
+import { PageHead, Card, Tabs, Field, Button, Banner, Chip, Kpi, Modal, Segmented, ConfirmDialog, useAction } from '../components/ui';
 import { useToast } from '../context/ToastContext';
 
 const toForm = S => Object.fromEntries(RULE_FIELDS.map(f => [f.key, f.percent ? round2(S[f.key] * 100) : S[f.key]]));
@@ -345,9 +345,71 @@ function Data() {
   );
 }
 
+function SystemOps() {
+  const { admin } = useAuth();
+  const toast = useToast();
+  const [exec, pending] = useAction();
+  const [status, setStatus] = useState(null);
+  const [err, setErr] = useState(null);
+  const [lastJob, setLastJob] = useState(null);
+
+  const load = async () => {
+    setErr(null);
+    try {
+      const res = await exec('sys-load', () => getSystemStatus(admin));
+      if (res?.value) setStatus(res.value);
+    } catch (e) { setErr(e.message); }
+  };
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const trigger = async (name, label) => {
+    const res = await exec(`job-${name}`, () => runSystemJob(admin, name), out => `${label} finished in ${out.ms} ms`);
+    if (res?.value) { setLastJob(res.value); load(); }
+  };
+
+  const q = status?.queues || {};
+  const backlog = (q.abandonedPayments || 0) + (q.expiredOtps || 0) + (q.expiredTokens || 0);
+  return (
+    <div className="stack">
+      <Card title="Live backend diagnostics" action={<Button size="sm" icon="refresh" loading={pending === 'sys-load'} onClick={load}>Refresh</Button>}>
+        {err && <Banner tone="danger" icon="alert">{err}</Banner>}
+        {status ? (
+          <>
+            <div className="kpis">
+              <Kpi icon="🗄️" label="Database" value={status.db?.ok ? 'Connected' : 'Down'} sub={`${status.db?.latencyMs ?? '—'} ms ping`} tone={status.db?.ok ? undefined : 'danger'} />
+              <Kpi icon="📡" label="Realtime SSE" value={status.realtime?.listening ? 'Listening' : 'Idle'} sub={`${status.realtime?.streams ?? 0} live client stream(s)`} tone={status.realtime?.listening ? undefined : 'warn'} />
+              <Kpi icon="🔔" label="Push outbox" value={q.pushPending ?? 0} sub={`${q.pushFailed ?? 0} failed · ${q.pushDevices ?? 0} registered device(s)`} tone={q.pushFailed > 0 ? 'warn' : undefined} />
+              <Kpi icon="🧹" label="Cleanup backlog" value={backlog} sub={`${q.abandonedPayments ?? 0} stale payments · ${q.expiredOtps ?? 0} old OTPs`} />
+            </div>
+            <div className="row mt" style={{ flexWrap: 'wrap' }}>
+              <span className="lbl" style={{ margin: 0 }}>Active drivers:</span>
+              {Object.entries(status.drivers || {}).map(([k, v]) => <Chip key={k} tone="info">{k}: <b>{v}</b></Chip>)}
+              <Chip tone="muted">Auto-verify queue: <b>{q.pendingAutoVerify ?? 0}</b></Chip>
+              <Chip tone="muted">Expired refresh tokens: <b>{q.expiredTokens ?? 0}</b></Chip>
+            </div>
+          </>
+        ) : <p className="hint">Loading server diagnostics…</p>}
+      </Card>
+      <Card title="Maintenance jobs" action={<span className="hint">Audited & idempotent</span>}>
+        <p className="muted">Trigger scheduled backend tasks immediately. Every run is recorded in the audit log.</p>
+        <div className="row mt" style={{ flexWrap: 'wrap' }}>
+          <Button icon="shield" loading={pending === 'job-auto-verify'} onClick={() => trigger('auto-verify', 'Auto-verify listings')}>Run auto-verify ({q.pendingAutoVerify ?? 0})</Button>
+          <Button icon="bell" loading={pending === 'job-push'} onClick={() => trigger('push', 'Drain push outbox')}>Drain push outbox ({q.pushPending ?? 0})</Button>
+          <Button icon="zap" loading={pending === 'job-housekeeping'} onClick={() => trigger('housekeeping', 'Housekeeping cleanup')}>Run housekeeping cleanup ({backlog})</Button>
+        </div>
+        {lastJob && (
+          <Banner tone="ok" icon="check">
+            <b>{lastJob.job}</b> completed in {lastJob.ms} ms — <code>{JSON.stringify(lastJob.result)}</code>
+          </Banner>
+        )}
+      </Card>
+    </div>
+  );
+}
+
 export default function Settings() {
   const { can } = useAuth();
-  const tabs = [{ v: 'rules', l: 'Marketplace rules' }, { v: 'policies', l: 'Policies' }, ...(can('team.manage') ? [{ v: 'team', l: 'Team & roles' }, { v: 'rbac', l: 'Permissions matrix' }] : []), { v: 'account', l: 'My account' }, ...(can('data.manage') ? [{ v: 'data', l: 'Data' }] : [])];
+  const tabs = [{ v: 'rules', l: 'Marketplace rules' }, { v: 'policies', l: 'Policies' }, ...(can('team.manage') ? [{ v: 'team', l: 'Team & roles' }, { v: 'rbac', l: 'Permissions matrix' }] : []), { v: 'account', l: 'My account' }, ...(can('data.manage') ? [{ v: 'system', l: 'System & jobs' }, { v: 'data', l: 'Data' }] : [])];
   const [tab, setTab] = useState('rules');
   return (
     <>
@@ -359,6 +421,7 @@ export default function Settings() {
         {tab === 'team' && can('team.manage') && <Team />}
         {tab === 'rbac' && can('team.manage') && <RbacMatrix />}
         {tab === 'account' && <Account />}
+        {tab === 'system' && can('data.manage') && <SystemOps />}
         {tab === 'data' && can('data.manage') && <Data />}
       </div>
     </>

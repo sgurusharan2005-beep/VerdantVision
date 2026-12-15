@@ -7,7 +7,7 @@ import { parse, v, z, page } from '../../lib/validate.js';
 import { rule, notFound } from '../../lib/errors.js';
 import { newId, round2, inr, shortId, newVerifyId } from '../../lib/util.js';
 import { moveMoney, notify, audit, getSetting, setSetting } from '../../domain/common.js';
-import { VERIFY_CHECKS, SUSPEND_REASONS, DEAL_STATUSES, PRODUCT_STATUSES } from '../../domain/constants.js';
+import { VERIFY_CHECKS, SUSPEND_REASONS, DEAL_STATUSES, PRODUCT_STATUSES, CATEGORIES, CAT_EMOJI } from '../../domain/constants.js';
 import { adminUserDTO, productDTO, dealDTO, txnDTO, ticketDTO } from '../../domain/dto.js';
 import { requirePerm as perm, ctx } from '../../middleware/index.js';
 import { statusAfterVerify, ingestImages } from '../products/service.js';
@@ -215,9 +215,14 @@ r.post('/products/feature', perm('products.manage'), async (req, res) => {
 
 const editProductBody = z.object({
   price: z.coerce.number().finite().positive('Enter a price above ₹0').max(100000, 'That price looks too high').optional(),
+  qty: z.coerce.number().finite().min(0, 'Stock cannot be negative').max(100000).optional(),
+  status: z.enum(['live', 'paused', 'soldout']).optional(),
+  category: z.enum(CATEGORIES).optional(),
+  unit: z.string().trim().min(1, 'Enter a unit').max(20).optional(),
+  desc: z.string().trim().max(1000).optional(),
   images: z.array(z.string().min(1)).max(4, 'Keep at most 4 photos').optional(),
   note: z.string().trim().max(300).default('')
-}).refine(x => x.price !== undefined || x.images !== undefined, { message: 'Change the price or photos first.' });
+}).refine(x => ['price', 'qty', 'status', 'category', 'unit', 'desc', 'images'].some(k => x[k] !== undefined), { message: 'Change at least one listing field first.' });
 
 r.patch('/products/:id', perm('products.manage'), async (req, res) => {
   const b = parse(editProductBody, req.body);
@@ -236,11 +241,42 @@ r.patch('/products/:id', perm('products.manage'), async (req, res) => {
         changes.push(`price ${Number(p.price) > 0 ? `${inr(p.price)} → ` : ''}${inr(nextPrice)}`);
       }
     }
+    if (b.qty !== undefined) {
+      const nextQty = round2(b.qty);
+      if (nextQty !== Number(p.qty)) {
+        patch.qty = nextQty;
+        changes.push(`stock ${p.qty} → ${nextQty} ${b.unit || p.unit}`);
+      }
+    }
+    if (b.category !== undefined && b.category !== p.category) {
+      patch.category = b.category;
+      patch.emoji = CAT_EMOJI[b.category] || p.emoji;
+      changes.push(`category ${b.category}`);
+    }
+    if (b.unit !== undefined && b.unit !== p.unit) {
+      patch.unit = b.unit;
+      changes.push(`unit ${b.unit}`);
+    }
+    if (b.desc !== undefined && b.desc !== (p.description || '')) {
+      patch.description = b.desc;
+      changes.push('description updated');
+    }
+    if (b.status !== undefined && b.status !== p.status) {
+      if (!['verified', 'live', 'paused', 'soldout'].includes(p.status)) {
+        throw rule(`Cannot set status to ${b.status} while listing is ${p.status}.`);
+      }
+      patch.status = b.status;
+      if (b.status === 'live') patch.pausedByAdmin = false;
+      changes.push(`status ${p.status} → ${b.status}`);
+    } else if (patch.qty !== undefined && ['live', 'soldout'].includes(p.status)) {
+      const autoStatus = patch.qty <= 0 ? 'soldout' : 'live';
+      if (autoStatus !== p.status) patch.status = autoStatus;
+    }
     if (nextImages !== undefined && JSON.stringify(p.images || []) !== JSON.stringify(nextImages)) {
       patch.images = JSON.stringify(nextImages);
       changes.push(`photos (${nextImages.length})`);
     }
-    if (!changes.length) throw rule('No price or photo changes to save.');
+    if (!changes.length) throw rule('No listing changes to save.');
     const [row] = await trx('products').where({ id: p.id }).update({ ...patch, updatedAt: trx.fn.now() }).returning('*');
     const detail = `${p.name}: ${changes.join(', ')}${b.note ? ` — ${b.note}` : ''}`;
     await notify(trx, p.sellerId, 'seller', '✏️', 'Listing updated by admin', `Your ${detail}.`, { product: p.id });
@@ -273,25 +309,48 @@ r.get('/deals/:id', perm('deals.view'), async (req, res) => {
   res.json({ data: { ...dealDTO(d, messages, { admin: true }), buyer: adminUserDTO(buyer), seller: adminUserDTO(seller), activity } });
 });
 
+async function cancelOneDeal(trx, req, d, reason) {
+  if (d.status === 'accepted' && d.productId) {
+    const p = await trx('products').where({ id: d.productId }).forUpdate().first();
+    if (p) await trx('products').where({ id: p.id }).update({ qty: round2(p.qty + d.qty), ...(p.status === 'soldout' ? { status: 'live' } : {}), updatedAt: trx.fn.now() });
+  }
+  const refund = round2(d.fee - (d.refund || 0));
+  if (refund > 0) await moveMoney(trx, { userId: d.buyerId, wallet: 'buyer', amount: refund, title: `Refund · deal cancelled by support (${d.name})`, refType: 'deal', refId: d.id });
+  const dispute = d.dispute && !d.dispute.resolvedAt ? JSON.stringify({ ...d.dispute, resolvedAt: Date.now(), resolvedBy: req.admin.email, resolution: 'Deal cancelled and refunded' }) : undefined;
+  const [row] = await trx('deals').where({ id: d.id }).update({ status: 'cancelled', cancelledBy: 'admin', cancelReason: reason, closedAt: trx.fn.now(), refund: d.fee, ...(dispute ? { dispute } : {}), updatedAt: trx.fn.now() }).returning('*');
+  await notify(trx, d.buyerId, 'buyer', '🛑', 'Deal cancelled by support', `${reason}. ${inr(refund)} refunded to your wallet.`, { deal: d.id });
+  await notify(trx, d.sellerId, 'seller', '🛑', 'Deal cancelled by support', `The deal for ${d.name} was cancelled: ${reason}.`, { deal: d.id });
+  await audit(trx, ctx(req), 'Deal cancelled by admin', `${shortId(d.id)} ${d.name} ${inr(d.amount)} — ${reason} · refund ${inr(refund)}`, { type: 'deal', id: d.id });
+  return row;
+}
+
+/** Support cancels open deals in bulk: full fee refund, reserved stock released, both parties told. */
+r.post('/deals/bulk-cancel', perm('deals.manage'), async (req, res) => {
+  const b = parse(z.object({
+    ids: z.array(v.id).min(1, 'Select at least one deal').max(100),
+    reason: text(5, 'Give a reason — both parties will see it')
+  }), req.body);
+  const out = await db.transaction(async trx => {
+    const rows = await trx('deals').whereIn('id', b.ids).whereIn('status', ['pending', 'accepted']).orderBy('id', 'asc').forUpdate();
+    if (!rows.length) throw rule('No open deals selected to cancel.');
+    let totalRefund = 0;
+    for (const row of rows) {
+      await cancelOneDeal(trx, req, row, b.reason);
+      totalRefund = round2(totalRefund + round2(row.fee - (row.refund || 0)));
+    }
+    return { cancelled: rows.length, totalRefund };
+  });
+  res.json({ data: out });
+});
+
 /** Support cancels an open deal: the full fee is refunded, reserved stock released, both parties told. */
 r.post('/deals/:id/cancel', perm('deals.manage'), async (req, res) => {
   const { reason } = parse(z.object({ reason: text(5, 'Give a reason — both parties will see it') }), req.body);
   const d = await db.transaction(async trx => {
-    const d = await trx('deals').where({ id: req.params.id }).forUpdate().first();
-    if (!d) throw notFound('Deal');
-    if (!['pending', 'accepted'].includes(d.status)) throw rule(`A ${d.status} deal can't be cancelled.`);
-    if (d.status === 'accepted' && d.productId) {
-      const p = await trx('products').where({ id: d.productId }).forUpdate().first();
-      if (p) await trx('products').where({ id: p.id }).update({ qty: round2(p.qty + d.qty), ...(p.status === 'soldout' ? { status: 'live' } : {}), updatedAt: trx.fn.now() });
-    }
-    const refund = round2(d.fee - (d.refund || 0));
-    if (refund > 0) await moveMoney(trx, { userId: d.buyerId, wallet: 'buyer', amount: refund, title: `Refund · deal cancelled by support (${d.name})`, refType: 'deal', refId: d.id });
-    const dispute = d.dispute && !d.dispute.resolvedAt ? JSON.stringify({ ...d.dispute, resolvedAt: Date.now(), resolvedBy: req.admin.email, resolution: 'Deal cancelled and refunded' }) : undefined;
-    const [row] = await trx('deals').where({ id: d.id }).update({ status: 'cancelled', cancelledBy: 'admin', cancelReason: reason, closedAt: trx.fn.now(), refund: d.fee, ...(dispute ? { dispute } : {}), updatedAt: trx.fn.now() }).returning('*');
-    await notify(trx, d.buyerId, 'buyer', '🛑', 'Deal cancelled by support', `${reason}. ${inr(refund)} refunded to your wallet.`, { deal: d.id });
-    await notify(trx, d.sellerId, 'seller', '🛑', 'Deal cancelled by support', `The deal for ${d.name} was cancelled: ${reason}.`, { deal: d.id });
-    await audit(trx, ctx(req), 'Deal cancelled by admin', `${shortId(d.id)} ${d.name} ${inr(d.amount)} — ${reason} · refund ${inr(refund)}`, { type: 'deal', id: d.id });
-    return row;
+    const row = await trx('deals').where({ id: req.params.id }).forUpdate().first();
+    if (!row) throw notFound('Deal');
+    if (!['pending', 'accepted'].includes(row.status)) throw rule(`A ${row.status} deal can't be cancelled.`);
+    return cancelOneDeal(trx, req, row, reason);
   });
   res.json({ data: dealDTO(d, null, { admin: true }) });
 });

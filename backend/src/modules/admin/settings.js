@@ -1,6 +1,9 @@
 /* Admin settings, team, audit, automations, dashboard and the transition snapshot. */
 import { Router } from 'express';
-import db from '../../db/index.js';
+import db, { ping } from '../../db/index.js';
+import config from '../../config/index.js';
+import { realtimeStatus } from '../../realtime/index.js';
+import { JOBS, runJob } from '../../jobs/index.js';
 import { parse, v, z, page } from '../../lib/validate.js';
 import { rule, notFound } from '../../lib/errors.js';
 import { newId, round2 } from '../../lib/util.js';
@@ -207,4 +210,43 @@ r.get('/snapshot', perm('dashboard.view'), async (req, res) => {
     riskCases: Object.fromEntries(risk.map(x => [x.userId, { status: x.status, signature: x.signature, note: x.note, by: x.by, at: x.at }])),
     admins: can(A, 'team.manage') ? admins.map(adminDTO) : admins.filter(a => a.active).map(a => ({ id: a.id, email: a.email, name: a.name, role: a.role, active: a.active, ...(a.permOverrides ? { permOverrides: a.permOverrides } : {}) }))
   } });
+});
+
+/* ================= SYSTEM DIAGNOSTICS & MAINTENANCE JOBS ================= */
+r.get('/system/status', perm('data.manage'), async (req, res) => {
+  const t0 = Date.now();
+  await ping();
+  const latencyMs = Date.now() - t0;
+  const [auto, pushP, pushF, subs, pays, otps, toks] = await Promise.all([
+    db('products').where({ status: 'pending', verifyMode: 'auto' }).count({ n: '*' }),
+    db('notifications').whereIn('pushStatus', ['pending', 'sending']).count({ n: '*' }),
+    db('notifications').where({ pushStatus: 'failed' }).count({ n: '*' }),
+    db('pushSubscriptions').count({ n: '*' }),
+    db('payments').where({ status: 'created' }).where('createdAt', '<', new Date(Date.now() - 2 * 86400e3)).count({ n: '*' }),
+    db('otpCodes').where('createdAt', '<', new Date(Date.now() - 7 * 86400e3)).count({ n: '*' }),
+    db('refreshTokens').where('expiresAt', '<', new Date(Date.now() - 86400e3)).count({ n: '*' })
+  ]);
+  res.json({
+    data: {
+      db: { ok: true, latencyMs },
+      realtime: realtimeStatus(),
+      drivers: { storage: config.STORAGE_DRIVER, sms: config.SMS_DRIVER, payments: config.PAYMENT_DRIVER, push: config.PUSH_DRIVER },
+      queues: {
+        pendingAutoVerify: Number(auto[0].n),
+        pushPending: Number(pushP[0].n),
+        pushFailed: Number(pushF[0].n),
+        pushDevices: Number(subs[0].n),
+        abandonedPayments: Number(pays[0].n),
+        expiredOtps: Number(otps[0].n),
+        expiredTokens: Number(toks[0].n)
+      },
+      jobs: Object.keys(JOBS)
+    }
+  });
+});
+
+r.post('/system/jobs/:name', perm('data.manage'), async (req, res) => {
+  const out = await runJob(req.params.name);
+  await audit(db, ctx(req), 'Maintenance job run', `${out.job} (${out.ms} ms) — ${JSON.stringify(out.result)}`);
+  res.json({ data: out });
 });

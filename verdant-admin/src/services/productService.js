@@ -15,18 +15,30 @@ export function unhideListings(actor, ids) {
   return call(actor, 'products.manage', async api => (await api.post('/v1/admin/products/unhide', { ids })).updated);
 }
 
-export function updateListing(actor, id, { price, images, note = '' }) {
+export function updateListing(actor, id, { price, qty, status, category, unit, desc, images, note = '' }) {
   const body = {};
   if (price !== undefined) {
     const num = Number(price);
     if (!Number.isFinite(num) || num <= 0 || num > 100000) fail('Enter a valid price between ₹1 and ₹1,00,000.');
     body.price = Math.round(num * 100) / 100;
   }
+  if (qty !== undefined) {
+    const num = Number(qty);
+    if (!Number.isFinite(num) || num < 0 || num > 100000) fail('Stock quantity must be between 0 and 1,00,000.');
+    body.qty = Math.round(num * 100) / 100;
+  }
+  if (status !== undefined) body.status = status;
+  if (category !== undefined) body.category = category;
+  if (unit !== undefined) {
+    if (!unit.trim()) fail('Enter a unit (e.g. kg, bunch).');
+    body.unit = unit.trim();
+  }
+  if (desc !== undefined) body.desc = desc.trim();
   if (images !== undefined) {
     if (!Array.isArray(images) || images.length > 4) fail('Keep at most 4 photos.');
     body.images = images;
   }
-  if (body.price === undefined && body.images === undefined) fail('Change the price or photos first.');
+  if (!Object.keys(body).length) fail('Change at least one listing field first.');
   if (note.trim()) body.note = note.trim();
   return call(actor, 'products.manage', api => api.patch(`/v1/admin/products/${enc(id)}`, body));
 }

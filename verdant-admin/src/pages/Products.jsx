@@ -27,19 +27,30 @@ function ProductPanel({ p, db, onClose, onHide }) {
   const [lb, setLb] = useState(null);
   const [editing, setEditing] = useState(false);
   const [priceInput, setPriceInput] = useState(p.price ? String(p.price) : '');
+  const [qtyInput, setQtyInput] = useState(p.qty != null ? String(p.qty) : '0');
+  const [statusInput, setStatusInput] = useState(p.status);
+  const [categoryInput, setCategoryInput] = useState(p.category || 'Vegetables');
+  const [unitInput, setUnitInput] = useState(p.unit || 'kg');
+  const [descInput, setDescInput] = useState(p.desc || '');
   const [draftImages, setDraftImages] = useState(p.images || []);
   const [editNote, setEditNote] = useState('');
   const [editErr, setEditErr] = useState(null);
   const fileRef = useRef(null);
+  const canToggleStatus = ['verified', 'live', 'paused', 'soldout'].includes(p.status);
 
   useEffect(() => {
     if (!editing) {
       setPriceInput(p.price ? String(p.price) : '');
+      setQtyInput(p.qty != null ? String(p.qty) : '0');
+      setStatusInput(p.status);
+      setCategoryInput(p.category || 'Vegetables');
+      setUnitInput(p.unit || 'kg');
+      setDescInput(p.desc || '');
       setDraftImages(p.images || []);
       setEditNote('');
       setEditErr(null);
     }
-  }, [p.id, p.price, p.images, editing]);
+  }, [p.id, p.price, p.qty, p.status, p.category, p.unit, p.desc, p.images, editing]);
 
   const s = userOf(db, p.sellerId);
   const deals = db.deals.filter(d => d.productId === p.id);
@@ -48,6 +59,11 @@ function ProductPanel({ p, db, onClose, onHide }) {
 
   const startEdit = () => {
     setPriceInput(p.price ? String(p.price) : '');
+    setQtyInput(p.qty != null ? String(p.qty) : '0');
+    setStatusInput(p.status);
+    setCategoryInput(p.category || 'Vegetables');
+    setUnitInput(p.unit || 'kg');
+    setDescInput(p.desc || '');
     setDraftImages(p.images || []);
     setEditNote('');
     setEditErr(null);
@@ -73,19 +89,38 @@ function ProductPanel({ p, db, onClose, onHide }) {
   const saveEdit = async () => {
     setEditErr(null);
     const nextPriceNum = priceInput.trim() === '' ? undefined : Number(priceInput);
+    const nextQtyNum = qtyInput.trim() === '' ? undefined : Number(qtyInput);
     const priceChanged = nextPriceNum !== undefined && nextPriceNum !== Number(p.price || 0);
+    const qtyChanged = nextQtyNum !== undefined && nextQtyNum !== Number(p.qty || 0);
+    const statusChanged = canToggleStatus && ['live', 'paused', 'soldout'].includes(statusInput) && statusInput !== p.status;
+    const categoryChanged = categoryInput !== p.category;
+    const unitChanged = unitInput.trim() !== (p.unit || '');
+    const descChanged = descInput.trim() !== (p.desc || '').trim();
     const imagesChanged = JSON.stringify(draftImages) !== JSON.stringify(p.images || []);
-    if (!priceChanged && !imagesChanged) {
-      setEditErr('Change the price or photos before saving.');
+    if (!priceChanged && !qtyChanged && !statusChanged && !categoryChanged && !unitChanged && !descChanged && !imagesChanged) {
+      setEditErr('Change at least one listing field before saving.');
       return;
     }
     if (priceChanged && (!Number.isFinite(nextPriceNum) || nextPriceNum <= 0 || nextPriceNum > 100000)) {
       setEditErr('Enter a valid price between ₹1 and ₹1,00,000.');
       return;
     }
+    if (qtyChanged && (!Number.isFinite(nextQtyNum) || nextQtyNum < 0 || nextQtyNum > 100000)) {
+      setEditErr('Stock quantity must be between 0 and 1,00,000.');
+      return;
+    }
+    if (unitChanged && !unitInput.trim()) {
+      setEditErr('Enter a unit (e.g. kg, bunch).');
+      return;
+    }
     try {
       const ok = await exec('edit', () => updateListing(admin, p.id, {
         ...(priceChanged ? { price: nextPriceNum } : {}),
+        ...(qtyChanged ? { qty: nextQtyNum } : {}),
+        ...(statusChanged ? { status: statusInput } : {}),
+        ...(categoryChanged ? { category: categoryInput } : {}),
+        ...(unitChanged ? { unit: unitInput.trim() } : {}),
+        ...(descChanged ? { desc: descInput.trim() } : {}),
         ...(imagesChanged ? { images: draftImages } : {}),
         note: editNote
       }), 'Listing updated');
@@ -101,7 +136,7 @@ function ProductPanel({ p, db, onClose, onHide }) {
         <Button onClick={() => setEditing(false)} disabled={pending === 'edit'}>Cancel</Button>
         <Button variant="primary" icon="check" loading={pending === 'edit'} onClick={saveEdit}>Save changes</Button>
       </> : <>
-        <Button icon="tag" onClick={startEdit}>Edit price & photos</Button>
+        <Button icon="tag" onClick={startEdit}>Edit listing</Button>
         <Button icon="star" loading={pending === 'feat'} disabled={p.hidden} onClick={() => exec('feat', () => setFeatured(admin, [p.id], !p.featured), p.featured ? 'Removed from featured' : 'Featured: shown first to buyers')}>{p.featured ? 'Unfeature' : 'Feature'}</Button>
         {p.hidden ? <Button variant="primary" icon="eye" loading={pending === 'unhide'} onClick={() => exec('unhide', () => unhideListings(admin, [p.id]), 'Listing visible again')}>Unhide</Button>
           : <Button variant="danger" icon="eyeoff" onClick={() => onHide([p.id])}>Hide listing</Button>}
@@ -111,11 +146,36 @@ function ProductPanel({ p, db, onClose, onHide }) {
       {editing ? (
         <div className="card pad mb" style={{ background: 'var(--bg-soft, #f8faf9)', borderColor: 'var(--line, #dbe4de)' }}>
           <div className="grid-2">
-            <Field label={`Price (₹ per ${p.unit})`} htmlFor="edit-prod-price" hint="Applies to new deal requests; existing deals keep their agreed price.">
+            <Field label={`Price (₹ per ${unitInput || p.unit})`} htmlFor="edit-prod-price" hint="Applies to new deal requests; existing deals keep their agreed price.">
               <input id="edit-prod-price" className="input" type="number" min="0.5" max="100000" step="0.5" value={priceInput} onChange={e => setPriceInput(e.target.value)} />
             </Field>
+            <Field label={`Stock (${unitInput || p.unit})`} htmlFor="edit-prod-qty" hint="Setting stock to 0 marks live listings as sold out.">
+              <input id="edit-prod-qty" className="input" type="number" min="0" max="100000" step="0.5" value={qtyInput} onChange={e => setQtyInput(e.target.value)} />
+            </Field>
+            <Field label="Category" htmlFor="edit-prod-cat">
+              <select id="edit-prod-cat" className="input" value={categoryInput} onChange={e => setCategoryInput(e.target.value)}>
+                {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+              </select>
+            </Field>
+            <Field label="Unit" htmlFor="edit-prod-unit">
+              <input id="edit-prod-unit" className="input" type="text" maxLength={20} value={unitInput} onChange={e => setUnitInput(e.target.value)} />
+            </Field>
+            {canToggleStatus && (
+              <Field label="Listing status" htmlFor="edit-prod-status">
+                <select id="edit-prod-status" className="input" value={statusInput} onChange={e => setStatusInput(e.target.value)}>
+                  <option value="live">Live (visible to buyers)</option>
+                  <option value="paused">Paused</option>
+                  <option value="soldout">Sold out</option>
+                </select>
+              </Field>
+            )}
             <Field label="Reason / note for grower (optional)" htmlFor="edit-prod-note" hint="Recorded in the audit trail and sent in the grower's notice.">
               <input id="edit-prod-note" className="input" type="text" maxLength={300} placeholder="e.g. Updated cover photo / price correction" value={editNote} onChange={e => setEditNote(e.target.value)} />
+            </Field>
+          </div>
+          <div className="mt">
+            <Field label="Description" htmlFor="edit-prod-desc">
+              <textarea id="edit-prod-desc" className="input" rows={2} maxLength={1000} value={descInput} onChange={e => setDescInput(e.target.value)} />
             </Field>
           </div>
           <div className="mt">

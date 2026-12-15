@@ -162,4 +162,41 @@ test('admin product edit: ops can update price and images with notification and 
 
   const logs = (await api().get(`/v1/admin/audit?refId=${p.id}`).set(auth(sup.token)).expect(200)).body.data;
   assert.ok(logs.some(a => a.action === 'Listing updated'));
+
+  const restocked = (await api().patch(`/v1/admin/products/${p.id}`).set(auth(ops.token))
+    .send({ qty: 0, category: 'Leafy Greens', unit: 'bunch', desc: 'Freshly washed morning harvest.' }).expect(200)).body.data;
+  assert.equal(restocked.qty, 0);
+  assert.equal(restocked.status, 'soldout');
+  assert.equal(restocked.unit, 'bunch');
+});
+
+test('bulk cancel open deals refunds buyers, restores accepted stock, and audits', async () => {
+  const s = await signUp({ role: 'seller' });
+  const b = await signUp();
+  const p1 = await liveListing(s, { name: 'Tomato', price: 40, qty: 5 });
+  const p2 = await liveListing(s, { name: 'Mint', price: 20, qty: 4 });
+  await setWallet(b.user.id, 'buyer', 20);
+  await setWallet(s.user.id, 'seller', 50);
+  const d1 = (await api().post('/v1/deals').set(auth(b.token)).send({ productId: p1.id, qty: 2 }).expect(201)).body.data;
+  const d2 = (await api().post('/v1/deals').set(auth(b.token)).send({ productId: p2.id, qty: 1 }).expect(201)).body.data;
+  await api().post(`/v1/deals/${d1.id}/accept`).set(auth(s.token)).expect(200);
+
+  await api().post('/v1/admin/deals/bulk-cancel').set(auth(support.token)).send({ ids: [d1.id, d2.id], reason: 'Stale order cleanup' }).expect(403);
+  const out = (await api().post('/v1/admin/deals/bulk-cancel').set(auth(ops.token)).send({ ids: [d1.id, d2.id], reason: 'Stale order cleanup' }).expect(200)).body.data;
+  assert.equal(out.cancelled, 2);
+  assert.ok(out.totalRefund > 0);
+  assert.equal((await balances(b.user.id)).buyerWallet, 20);
+  assert.equal((await db('products').where({ id: p1.id }).first()).qty, 5);
+});
+
+test('system diagnostics & jobs: data.manage only, reports health and runs housekeeping', async () => {
+  await api().get('/v1/admin/system/status').set(auth(ops.token)).expect(403);
+  const st = (await api().get('/v1/admin/system/status').set(auth(sup.token)).expect(200)).body.data;
+  assert.equal(st.db.ok, true);
+  assert.ok(st.jobs.includes('housekeeping'));
+
+  const job = (await api().post('/v1/admin/system/jobs/housekeeping').set(auth(sup.token)).send({}).expect(200)).body.data;
+  assert.equal(job.job, 'housekeeping');
+  const logs = (await api().get('/v1/admin/audit?action=Maintenance').set(auth(sup.token)).expect(200)).body.data;
+  assert.ok(logs.some(a => a.action === 'Maintenance job run'));
 });

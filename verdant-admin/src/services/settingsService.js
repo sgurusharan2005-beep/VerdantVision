@@ -103,3 +103,11 @@ export async function restoreBackup() {
   fail('Restoring a backup replaces the live database, so it is done on the server: `npm run db:import -- backup.json` in the backend folder.');
 }
 export const logBackup = actor => call(actor, 'data.manage', api => api.post('/v1/admin/backup/downloaded'));
+
+/* ---------- System health & maintenance jobs ---------- */
+export function getSystemStatus(actor) {
+  return call(actor, 'data.manage', api => api.get('/v1/admin/system/status'));
+}
+export function runSystemJob(actor, name) {
+  return call(actor, 'data.manage', api => api.post(`/v1/admin/system/jobs/${enc(name)}`, {}));
+}

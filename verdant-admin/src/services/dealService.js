@@ -7,6 +7,12 @@ export function adminCancelDeal(actor, dealId, reason) {
   return call(actor, 'deals.manage', api => api.post(`/v1/admin/deals/${enc(dealId)}/cancel`, { reason }));
 }
 
+export function adminBulkCancelDeals(actor, ids, reason) {
+  if (!ids?.length) fail('Select at least one open deal.');
+  if (!reason || reason.trim().length < 5) fail('Give a reason — both parties will see it.');
+  return call(actor, 'deals.manage', api => api.post('/v1/admin/deals/bulk-cancel', { ids, reason }));
+}
+
 export function flagDispute(actor, dealId, reason) {
   if (!reason || reason.trim().length < 5) fail('Describe the dispute.');
   return call(actor, 'deals.flag', api => api.post(`/v1/admin/deals/${enc(dealId)}/dispute`, { reason }));

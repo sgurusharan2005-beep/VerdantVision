@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useDB } from '../data/store';
 import { useAuth } from '../context/AuthContext';
 import { userOf, productOf, dealFeeKept, dealPlatformEarn } from '../data/selectors';
-import { adminCancelDeal, flagDispute, resolveDispute, addDealNote } from '../services/dealService';
+import { adminCancelDeal, adminBulkCancelDeals, flagDispute, resolveDispute, addDealNote } from '../services/dealService';
 import { inr, shortId, fmtDateTime, fmtTime, HOUR } from '../lib/format';
 import { Card, Button, Banner, KV, Timeline, DealStatus, UserCell, ProductThumb, Empty, ConfirmDialog, Chip, useAction } from '../components/ui';
 import { useToast } from '../context/ToastContext';
@@ -26,6 +26,8 @@ export default function DealDetail() {
   const open = ['pending', 'accepted'].includes(d.status);
   const windowEnd = d.createdAt + S.CANCEL_HOURS * HOUR;
   const dispute = d.dispute && !d.dispute.resolvedAt ? d.dispute : null;
+  const groupSiblings = d.orderGroupId ? db.deals.filter(x => x.orderGroupId === d.orderGroupId && x.id !== d.id) : [];
+  const openGroupIds = d.orderGroupId ? db.deals.filter(x => x.orderGroupId === d.orderGroupId && ['pending', 'accepted'].includes(x.status)).map(x => x.id) : [];
 
   const events = [
     { label: `Deal requested · ${inr(d.fee)} fee charged to buyer`, at: d.createdAt, done: true },
@@ -88,9 +90,20 @@ export default function DealDetail() {
         <Card title="Admin actions">
           <div className="stack">
             {can('deals.manage') && open && <div><Button variant="danger" icon="x" onClick={() => setDlg('cancel')}>Cancel deal & refund buyer {inr(d.fee - (d.refund || 0))}</Button><p className="hint">Releases reserved stock and notifies both parties.</p></div>}
+            {can('deals.manage') && openGroupIds.length > 1 && <div><Button variant="danger" icon="x" onClick={() => setDlg('cancelGroup')}>Cancel whole order group ({openGroupIds.length} open items)</Button><p className="hint">Cancels and refunds all open items in Order #{shortId(d.orderGroupId)} together.</p></div>}
             {can('deals.flag') && !dispute && <div><Button icon="flag" onClick={() => setDlg('dispute')}>Flag as disputed</Button><p className="hint">Marks the deal for follow-up. Use when buyer and seller disagree about receipt or quality.</p></div>}
             {can('deals.flag') && dispute && <div><Button variant="primary" icon="check" onClick={() => setDlg('resolve')}>Resolve dispute</Button></div>}
             {!open && !can('deals.flag') && <p className="hint">No actions available for your role.</p>}
+            {groupSiblings.length > 0 && (
+              <div>
+                <span className="lbl">Other items in Order #{shortId(d.orderGroupId)}</span>
+                <ul className="mini-list">
+                  {groupSiblings.map(g => (
+                    <li key={g.id}><Link to={`/deals/${g.id}`}><span className="grow"><b>{g.name} · {g.qty} {g.unit}</b><small>{inr(g.amount)}</small></span><DealStatus d={g} /></Link></li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </Card>
         <Card title="Internal notes" action={<span className="hint">Admins only</span>}>
@@ -103,6 +116,9 @@ export default function DealDetail() {
       <ConfirmDialog open={dlg === 'cancel'} onClose={() => setDlg(null)} danger title={`Cancel deal ${shortId(d.id)}?`} confirmLabel="Cancel & refund"
         body={<>The buyer gets back the remaining {inr(d.fee - (d.refund || 0))} of the deal fee.{d.status === 'accepted' ? ` ${d.qty} ${d.unit} returns to the listing.` : ''} This cannot be undone.</>}
         reasonLabel="Reason (shown to buyer and seller)" onConfirm={async r => { await adminCancelDeal(admin, d.id, r); toast('Deal cancelled and buyer refunded'); }} />
+      <ConfirmDialog open={dlg === 'cancelGroup'} onClose={() => setDlg(null)} danger title={`Cancel entire order group (${openGroupIds.length} open items)?`} confirmLabel="Cancel & refund group"
+        body={<>Cancels all {openGroupIds.length} open item(s) in this order group, refunds fees to the buyer, and releases any reserved stock.</>}
+        reasonLabel="Reason (shown to buyer and seller)" onConfirm={async r => { const res = await adminBulkCancelDeals(admin, openGroupIds, r); toast(`${res.cancelled} order item(s) cancelled (${inr(res.totalRefund)} refunded)`); }} />
       <ConfirmDialog open={dlg === 'dispute'} onClose={() => setDlg(null)} title="Flag this deal as disputed" confirmLabel="Flag dispute"
         reasonLabel="What is disputed?" onConfirm={async r => { await flagDispute(admin, d.id, r); toast('Deal flagged as disputed'); }} />
       <ConfirmDialog open={dlg === 'resolve'} onClose={() => setDlg(null)} title="Resolve dispute" confirmLabel="Mark resolved"
