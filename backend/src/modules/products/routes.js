@@ -68,6 +68,7 @@ publicRouter.get('/products/:id', optionalUser, async (req, res) => {
   const own = p && req.user?.id === p.sellerId;
   if (!p || (!own && (p.status !== 'live' && p.status !== 'soldout' || p.hidden))) throw notFound('Listing');
   const s = await db('users').where({ id: p.sellerId }).first();
+  if (!s || (!own && s.status !== 'active')) throw notFound('Listing');
   res.json({ data: productDTO({ ...p, seller: publicUserDTO(s) }) });
 });
 

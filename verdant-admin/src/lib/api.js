@@ -27,7 +27,9 @@ export class ApiError extends Error {
 }
 
 let refreshing = null;
-function refreshSession() {
+function refreshSession(failedToken = '') {
+  const current = readAdminToken();
+  if (failedToken && current && current !== failedToken) return Promise.resolve(true);
   const s = readSession();
   if (!s?.refreshToken) return Promise.resolve(false);
   refreshing ||= fetch(`${BASE}/v1/admin/auth/refresh`, {
@@ -58,7 +60,7 @@ async function req(method, path, body, { auth = true, retried = false } = {}) {
   const json = await res.json().catch(() => ({}));
   if (res.ok) return json.data;
   if (res.status === 401 && token && !retried) {
-    if (await refreshSession()) return req(method, path, body, { auth, retried: true });
+    if (await refreshSession(token)) return req(method, path, body, { auth, retried: true });
     writeSession(null);
     expiredListeners.forEach(fn => fn());
   }

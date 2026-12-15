@@ -76,6 +76,7 @@ export const authLimiter = limiter(config.AUTH_RATE_LIMIT_PER_15M, 15 * 60e3, 'T
 // Four digits are guessable, so wrong tries per grower are capped.
 export const handoverLimiter = rateLimit({
   windowMs: 15 * 60e3, limit: 8, standardHeaders: 'draft-8', legacyHeaders: false,
+  skip: () => config.isTest,
   keyGenerator: req => req.user.id, skipSuccessfulRequests: true,
   handler: (req, res) => res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many wrong codes. Wait 15 minutes and try again.', requestId: req.id } })
 });

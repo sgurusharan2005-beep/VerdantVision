@@ -26,6 +26,9 @@ export default function SellerHome({ searchQuery = '' }) {
   const { openSheet, showToast } = useUI();
 
   const [tab, setTab] = useState('requests'); // 'requests' | 'active' | 'listings'
+  const [restockTargetId, setRestockTargetId] = useState(null);
+  const [restockQty, setRestockQty] = useState('1');
+  const [restockBusy, setRestockBusy] = useState(false);
 
   if (!me) {
     return (
@@ -110,18 +113,28 @@ export default function SellerHome({ searchQuery = '' }) {
     }
   };
 
-  const handleRestock = async (productId) => {
-    const qtyStr = prompt('Enter additional stock quantity to add:');
-    if (!qtyStr) return;
-    const addAmt = Number(qtyStr);
-    if (isNaN(addAmt) || addAmt <= 0) return;
+  const openRestock = (productId) => {
+    setRestockTargetId((prev) => (prev === productId ? null : productId));
+    setRestockQty('1');
+  };
 
+  const submitRestock = async (e, productId) => {
+    e.preventDefault();
+    const addAmt = Number(restockQty);
+    if (!Number.isFinite(addAmt) || addAmt <= 0) {
+      showToast('Enter a positive quantity to add', 'error');
+      return;
+    }
+    setRestockBusy(true);
     try {
       await api.restockProduct(productId, addAmt);
       await refreshDB();
+      setRestockTargetId(null);
       showToast(`Added ${addAmt} to stock!`, 'success');
-    } catch (e) {
-      showToast(e.message || 'Could not restock listing', 'error');
+    } catch (err) {
+      showToast(err.message || 'Could not restock listing', 'error');
+    } finally {
+      setRestockBusy(false);
     }
   };
 
@@ -407,7 +420,7 @@ export default function SellerHome({ searchQuery = '' }) {
                       <button
                         type="button"
                         className="qc-seller-action-btn"
-                        onClick={() => handleRestock(p.id)}
+                        onClick={() => openRestock(p.id)}
                       >
                         + Stock
                       </button>
@@ -428,6 +441,30 @@ export default function SellerHome({ searchQuery = '' }) {
                       </button>
                     </div>
                   </div>
+                  {restockTargetId === p.id && (
+                    <form
+                      onSubmit={(e) => submitRestock(e, p.id)}
+                      style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}
+                    >
+                      <input
+                        type="number"
+                        min="0.1"
+                        step="0.1"
+                        value={restockQty}
+                        onChange={(e) => setRestockQty(e.target.value)}
+                        aria-label={`Add stock quantity for ${p.name}`}
+                        style={{ flex: 1, minWidth: 0, padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px' }}
+                        autoFocus
+                      />
+                      <span style={{ fontSize: '12px', color: 'var(--muted)' }}>{p.unit}</span>
+                      <button type="submit" className="qc-seller-action-btn" disabled={restockBusy}>
+                        {restockBusy ? '…' : 'Add'}
+                      </button>
+                      <button type="button" className="qc-seller-action-btn" onClick={() => setRestockTargetId(null)} disabled={restockBusy}>
+                        Cancel
+                      </button>
+                    </form>
+                  )}
                 </article>
               ))}
             </div>

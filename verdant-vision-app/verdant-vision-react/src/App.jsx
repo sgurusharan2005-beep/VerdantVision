@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useDB, useMe, useRole } from './context/DBContext';
 import { useUI } from './context/UIContext';
 
@@ -12,11 +12,12 @@ import SwitchWorkspaceOverlay from './components/layout/SwitchWorkspaceOverlay';
 import { SwitchIcon } from './components/common/Icons';
 
 import BuyerHome from './views/BuyerHome';
-import SellerHome from './views/SellerHome';
-import Cart from './views/Cart';
-import Revenue from './views/Revenue';
-import Profile from './views/Profile';
-import GrowHub from './views/GrowHub';
+
+const SellerHome = lazy(() => import('./views/SellerHome'));
+const Cart = lazy(() => import('./views/Cart'));
+const Revenue = lazy(() => import('./views/Revenue'));
+const Profile = lazy(() => import('./views/Profile'));
+const GrowHub = lazy(() => import('./views/GrowHub'));
 
 export default function App() {
   const { db, setSession, backendStatus } = useDB();
@@ -171,7 +172,9 @@ export default function App() {
 
       {/* Main Content Area */}
       <main>
-        {renderView()}
+        <Suspense fallback={<div className="view-enter" style={{ padding: '48px 16px', textAlign: 'center', color: 'var(--muted)' }}>Loading…</div>}>
+          {renderView()}
+        </Suspense>
       </main>
 
       {/* Bottom Nav Bar (Mobile & Tablet) */}

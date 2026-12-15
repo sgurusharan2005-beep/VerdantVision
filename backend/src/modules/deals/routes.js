@@ -21,10 +21,12 @@ const handoverBody = z.object({ code: z.string().trim().regex(/^\d{4}$/, 'Enter 
 const withMessages = async (d, viewerId) => dealDTO(d, await db('deal_messages as m').leftJoin('users as u', 'u.id', 'm.fromId').where('m.dealId', d.id).orderBy('m.createdAt', 'asc').select('m.*', 'u.name as senderName'), { viewerId });
 
 async function removeFromCart(userId, productIds) {
-  const cart = await db('carts').where({ userId }).first('items');
-  if (!cart) return;
-  const items = (cart.items || []).filter(i => !productIds.includes(i.productId));
-  await db('carts').where({ userId }).update({ items: JSON.stringify(items), updatedAt: db.fn.now() });
+  await db.transaction(async trx => {
+    const cart = await trx('carts').where({ userId }).forUpdate().first('items');
+    if (!cart) return;
+    const items = (cart.items || []).filter(i => !productIds.includes(i.productId));
+    await trx('carts').where({ userId }).update({ items: JSON.stringify(items), updatedAt: trx.fn.now() });
+  });
 }
 
 /* One request ({productId, qty}) or a cart checkout ({items: [...]}) — each item is its own deal with its
@@ -92,48 +94,52 @@ for (const [action, fn] of Object.entries({ accept: svc.acceptDeal, reject: svc.
   r.post(`/:id/${action}`, async (req, res) => res.json({ data: await withMessages(await fn(req.user, req.params.id), req.user.id) }));
 }
 
-/* Run one action on every item of an order, then tell each side once. If an item fails
-   part-way, the ones that did go through are still announced. */
-async function forEachItem(rows, act, tell) {
-  const done = [];
-  try {
-    for (const d of rows) done.push(await act(d));
-  } finally {
-    if (done.length) await tell(db, done);
-  }
-  return done;
+/* Run one action on every item of an order atomically inside a single transaction,
+   locking rows consistently and announcing once per side only if all items succeed. */
+async function runGroupOrder(buildQuery, act, tell, { emptyLabel = 'Order', beforeAct = null } = {}) {
+  return db.transaction(async trx => {
+    const rows = await buildQuery(trx).forUpdate().orderBy('createdAt', 'asc').orderBy('id', 'asc');
+    if (!rows.length) throw notFound(emptyLabel);
+    if (beforeAct) await beforeAct(trx, rows);
+    const done = [];
+    for (const d of rows) done.push(await act(trx, d));
+    await tell(trx, done);
+    return done;
+  });
 }
-const openItems = async (where) => {
-  const rows = await db('deals').where({ ...where, status: 'accepted' }).orderBy('createdAt', 'asc');
-  if (!rows.length) throw notFound('Order');
-  return rows;
-};
 const many = (rows, viewerId) => Promise.all(rows.map(d => withMessages(d, viewerId)));
 
 /* The grower completes a whole order with the buyer's code… */
 r.post('/group/:orderGroupId/handover', handoverLimiter, async (req, res) => {
   const { code } = parse(handoverBody, req.body);
-  const rows = await openItems({ orderGroupId: req.params.orderGroupId, sellerId: req.user.id });
-  const done = await forEachItem(rows, d => svc.completeWithCode(req.user, d.id, code, { silent: true }), (t, x) => svc.announce.completed(t, x, { byCode: true }));
+  const done = await runGroupOrder(
+    trx => trx('deals').where({ orderGroupId: req.params.orderGroupId, sellerId: req.user.id, status: 'accepted' }),
+    (trx, d) => svc.completeWithCode(req.user, d.id, code, { silent: true, trx }),
+    (t, x) => svc.announce.completed(t, x, { byCode: true })
+  );
   res.json({ data: await many(done, req.user.id) });
 });
 
 /* …or the buyer confirms receipt of it. */
 r.post('/group/:orderGroupId/receive', async (req, res) => {
-  const rows = await openItems({ orderGroupId: req.params.orderGroupId, buyerId: req.user.id });
-  const done = await forEachItem(rows, d => svc.markReceived(req.user, d.id, { silent: true }), svc.announce.completed);
+  const done = await runGroupOrder(
+    trx => trx('deals').where({ orderGroupId: req.params.orderGroupId, buyerId: req.user.id, status: 'accepted' }),
+    (trx, d) => svc.markReceived(req.user, d.id, { silent: true, trx }),
+    svc.announce.completed
+  );
   res.json({ data: await many(done, req.user.id) });
 });
 
 /* Either side calls off the whole order. */
 r.post('/group/:orderGroupId/cancel', async (req, res) => {
-  const rows = await db('deals')
-    .where({ orderGroupId: req.params.orderGroupId })
-    .where(x => x.where({ buyerId: req.user.id }).orWhere({ sellerId: req.user.id }))
-    .whereIn('status', ['pending', 'accepted'])
-    .orderBy('createdAt', 'asc');
-  if (!rows.length) throw notFound('Order');
-  const done = await forEachItem(rows, d => svc.cancelDeal(req.user, d.id, { silent: true }), svc.announce.cancelled);
+  const done = await runGroupOrder(
+    trx => trx('deals')
+      .where({ orderGroupId: req.params.orderGroupId })
+      .where(x => x.where({ buyerId: req.user.id }).orWhere({ sellerId: req.user.id }))
+      .whereIn('status', ['pending', 'accepted']),
+    (trx, d) => svc.cancelDeal(req.user, d.id, { silent: true, trx }),
+    svc.announce.cancelled
+  );
   res.json({ data: await many(done, req.user.id) });
 });
 
@@ -141,24 +147,28 @@ r.post('/group/:orderGroupId/:action', async (req, res) => {
   const action = req.params.action;
   if (!['accept', 'reject'].includes(action)) throw notFound('Action');
   const fn = action === 'accept' ? svc.acceptDeal : svc.rejectDeal;
-  const rows = await db('deals')
-    .where({ orderGroupId: req.params.orderGroupId, sellerId: req.user.id, status: 'pending' })
-    .orderBy('createdAt', 'asc');
-  if (!rows.length) throw notFound('Order request');
-  if (action === 'accept') {
-    const rules = await getRules(db);
-    const groupCommission = round2(rows.reduce((sum, d) => sum + round2(Number(d.amount) * rules.COMMISSION), 0));
-    const openAccepted = await db('deals').where({ sellerId: req.user.id, status: 'accepted' }).select('amount');
-    const committed = round2(openAccepted.reduce((sum, d) => sum + round2(Number(d.amount) * rules.COMMISSION), 0));
-    const needed = Math.max(rules.SELLER_MIN, round2(committed + groupCommission));
-    if (Number(req.user.sellerWallet) < needed) {
-      throw rule(
-        `Seller wallet needs at least ${inr(needed)} to cover ${Math.round(rules.COMMISSION * 100)}% commission for this order (balance: ${inr(req.user.sellerWallet)}). Please top up.`,
-        'SELLER_WALLET_LOW'
-      );
+  const done = await runGroupOrder(
+    trx => trx('deals').where({ orderGroupId: req.params.orderGroupId, sellerId: req.user.id, status: 'pending' }),
+    (trx, d) => fn(req.user, d.id, { silent: true, trx }),
+    action === 'accept' ? svc.announce.accepted : svc.announce.rejected,
+    {
+      emptyLabel: 'Order request',
+      beforeAct: action !== 'accept' ? null : async (trx, rows) => {
+        const rules = await getRules(trx);
+        const s = await trx('users').where({ id: req.user.id }).forUpdate().first('sellerWallet');
+        const groupCommission = round2(rows.reduce((sum, d) => sum + round2(Number(d.amount) * rules.COMMISSION), 0));
+        const openAccepted = await trx('deals').where({ sellerId: req.user.id, status: 'accepted' }).select('amount');
+        const committed = round2(openAccepted.reduce((sum, d) => sum + round2(Number(d.amount) * rules.COMMISSION), 0));
+        const needed = Math.max(rules.SELLER_MIN, round2(committed + groupCommission));
+        if (Number(s?.sellerWallet || 0) < needed) {
+          throw rule(
+            `Seller wallet needs at least ${inr(needed)} to cover ${Math.round(rules.COMMISSION * 100)}% commission for this order (balance: ${inr(s?.sellerWallet || 0)}). Please top up.`,
+            'SELLER_WALLET_LOW'
+          );
+        }
+      }
     }
-  }
-  const done = await forEachItem(rows, d => fn(req.user, d.id, { silent: true }), action === 'accept' ? svc.announce.accepted : svc.announce.rejected);
+  );
   res.json({ data: await many(done, req.user.id) });
 });
 

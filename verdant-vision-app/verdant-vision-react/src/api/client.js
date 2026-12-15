@@ -28,7 +28,9 @@ export const setToken = (token) => {
 /* Access tokens last 15 minutes. When one expires, swap the refresh token for a new pair
    (once, shared by concurrent requests) and retry, so customers stay signed in. */
 let refreshing = null;
-function refreshSession() {
+function refreshSession(failedToken = '') {
+  const current = getToken();
+  if (failedToken && current && current !== failedToken) return Promise.resolve(true);
   const rt = getRefresh();
   if (!rt) return Promise.resolve(false);
   refreshing ||= fetch(`${BASE}/v1/auth/refresh`, {
@@ -69,7 +71,7 @@ async function request(path, { method = 'GET', body, headers = {} } = {}, retrie
   if (json?.data?.session?.refreshToken) store(REFRESH_KEY, json.data.session.refreshToken);
   if (!res.ok) {
     if (res.status === 401 && token && !retried) {
-      const ok = await refreshSession();
+      const ok = await refreshSession(token);
       if (ok) return request(path, { method, body, headers }, true);
       setToken('');
       const isRead = !method || method === 'GET' || method === 'HEAD';

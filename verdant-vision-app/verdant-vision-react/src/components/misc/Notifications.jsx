@@ -124,6 +124,12 @@ export default function Notifications() {
                 tabIndex={targetOf(n) ? 0 : undefined}
                 style={targetOf(n) ? { cursor: 'pointer' } : undefined}
                 onClick={() => openTarget(n)}
+                onKeyDown={(e) => {
+                  if (targetOf(n) && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    openTarget(n);
+                  }
+                }}
               >
                 <div className="n-ic">
                   {n.icon ? <span style={{ fontSize: '18px' }}>{n.icon}</span> : <SproutIcon size={20} color="#26A541" />}

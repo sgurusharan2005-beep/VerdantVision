@@ -92,9 +92,11 @@ export async function createDeal(buyer, { productId, qty, orderGroupId = null },
   });
 }
 
-export async function acceptDeal(seller, dealId, { silent = false } = {}) {
-  const rules = await getRules(db);
-  return db.transaction(async trx => {
+const withTrx = (trx, fn) => (trx ? fn(trx) : db.transaction(fn));
+
+export async function acceptDeal(seller, dealId, { silent = false, trx: outerTrx = null } = {}) {
+  return withTrx(outerTrx, async trx => {
+    const rules = await getRules(trx);
     const d = await lockDeal(trx, dealId);
     if (d.sellerId !== seller.id) throw forbidden('Only the grower can accept this request.');
     mustBe(d.status === 'pending', 'This deal is no longer pending.', 'WRONG_STATE');
@@ -119,9 +121,9 @@ export async function acceptDeal(seller, dealId, { silent = false } = {}) {
   });
 }
 
-export async function rejectDeal(seller, dealId, { silent = false } = {}) {
-  const rules = await getRules(db);
-  return db.transaction(async trx => {
+export async function rejectDeal(seller, dealId, { silent = false, trx: outerTrx = null } = {}) {
+  return withTrx(outerTrx, async trx => {
+    const rules = await getRules(trx);
     const d = await lockDeal(trx, dealId);
     if (d.sellerId !== seller.id) throw forbidden('Only the grower can decline this request.');
     mustBe(d.status === 'pending', 'This deal is no longer pending.', 'WRONG_STATE');
@@ -133,9 +135,9 @@ export async function rejectDeal(seller, dealId, { silent = false } = {}) {
   });
 }
 
-export async function cancelDeal(user, dealId, { silent = false } = {}) {
-  const rules = await getRules(db);
-  return db.transaction(async trx => {
+export async function cancelDeal(user, dealId, { silent = false, trx: outerTrx = null } = {}) {
+  return withTrx(outerTrx, async trx => {
+    const rules = await getRules(trx);
     const d = await lockDeal(trx, dealId);
     const by = d.buyerId === user.id ? 'buyer' : d.sellerId === user.id ? 'seller' : null;
     if (!by) throw notFound('Deal');
@@ -162,9 +164,9 @@ export const completeWithCode = (seller, dealId, code, options) => complete(deal
   mustBe(d.status !== 'accepted' || pickupCodeMatches(d.orderGroupId || d.id, code), "That code doesn't match. Ask the buyer to check their order.", 'WRONG_CODE');
 }, { ...options, byCode: true });
 
-async function complete(dealId, authorise, { byCode = false, silent = false } = {}) {
-  const rules = await getRules(db);
-  return db.transaction(async trx => {
+async function complete(dealId, authorise, { byCode = false, silent = false, trx: outerTrx = null } = {}) {
+  return withTrx(outerTrx, async trx => {
+    const rules = await getRules(trx);
     const d = await lockDeal(trx, dealId);
     authorise(d);
     mustBe(d.status === 'accepted', 'Only accepted deals can be marked received.', 'WRONG_STATE');

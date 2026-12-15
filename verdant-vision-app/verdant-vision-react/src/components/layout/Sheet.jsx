@@ -1,21 +1,21 @@
-import React, { useRef, useLayoutEffect } from 'react';
+import React, { useRef, useLayoutEffect, lazy, Suspense } from 'react';
 import gsap from 'gsap';
 import { useUI } from '../../context/UIContext';
 
-import ProductDetail from '../product/ProductDetail';
-import FilterSheet from '../filters/FilterSheet';
-import LocationPicker from '../location/LocationPicker';
-import Register from '../auth/Register';
-import Login from '../auth/Login';
-import TopUp from '../wallet/TopUp';
-import DealConfirm from '../deal/DealConfirm';
-import DealDetail from '../deal/DealDetail';
-import AddProduce from '../seller/AddProduce';
-import Notifications from '../misc/Notifications';
-import HowItWorks from '../misc/HowItWorks';
-import HelpFAQ from '../misc/HelpFAQ';
-import WishlistSheet from '../misc/WishlistSheet';
-import Support from '../misc/Support';
+const ProductDetail = lazy(() => import('../product/ProductDetail'));
+const FilterSheet = lazy(() => import('../filters/FilterSheet'));
+const LocationPicker = lazy(() => import('../location/LocationPicker'));
+const Register = lazy(() => import('../auth/Register'));
+const Login = lazy(() => import('../auth/Login'));
+const TopUp = lazy(() => import('../wallet/TopUp'));
+const DealConfirm = lazy(() => import('../deal/DealConfirm'));
+const DealDetail = lazy(() => import('../deal/DealDetail'));
+const AddProduce = lazy(() => import('../seller/AddProduce'));
+const Notifications = lazy(() => import('../misc/Notifications'));
+const HowItWorks = lazy(() => import('../misc/HowItWorks'));
+const HelpFAQ = lazy(() => import('../misc/HelpFAQ'));
+const WishlistSheet = lazy(() => import('../misc/WishlistSheet'));
+const Support = lazy(() => import('../misc/Support'));
 
 export default function Sheet() {
   const { sheet, closeSheet } = useUI();
@@ -117,7 +117,9 @@ export default function Sheet() {
   return (
     <div className="sheet-overlay" ref={overlayRef} role="dialog" aria-modal="true">
       <div className="sheet-backdrop" onClick={closeSheet} />
-      {renderContent()}
+      <Suspense fallback={<div className="sheet"><div className="sheet-grip" /><div className="sheet-body" style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--muted)' }}>Loading…</div></div>}>
+        {renderContent()}
+      </Suspense>
     </div>
   );
 }

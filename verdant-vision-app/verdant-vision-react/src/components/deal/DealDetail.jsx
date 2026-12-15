@@ -97,14 +97,28 @@ export default function DealDetail({ deal, groupDeals = null }) {
 
   // Handle Seller Accept
   const handleAccept = async () => {
-    const expectedCommission = Math.round(totalOrderAmount * rules.COMMISSION * 100) / 100;
-    const minNeeded = Math.max(rules.SELLER_MIN, Math.ceil(expectedCommission));
+    const pendingItems = orderItems.filter((it) => it.status === 'pending');
+    const itemsToAccept = pendingItems.length ? pendingItems : [currentDeal];
+    const expectedCommission =
+      Math.round(
+        itemsToAccept.reduce(
+          (sum, it) => sum + Math.round(Number(it.amount || 0) * rules.COMMISSION * 100) / 100,
+          0
+        ) * 100
+      ) / 100;
+    const committed =
+      Math.round(
+        (db?.deals || [])
+          .filter((d) => d.sellerId === me?.id && d.status === 'accepted')
+          .reduce((sum, d) => sum + Math.round(Number(d.amount || 0) * rules.COMMISSION * 100) / 100, 0) * 100
+      ) / 100;
+    const minNeeded = Math.max(rules.SELLER_MIN, Math.round((committed + expectedCommission) * 100) / 100);
     const mySellerBal = Number(me?.sellerWallet ?? 0);
     if (!me || mySellerBal < minNeeded) {
       showToast(
         mySellerBal < rules.SELLER_MIN
           ? `Seller wallet balance must be at least ${inr(rules.SELLER_MIN)} to accept deals. Please top up.`
-          : `Seller wallet needs at least ${inr(minNeeded)} to cover ${Math.round(rules.COMMISSION * 100)}% commission (${inr(expectedCommission)}). Please top up.`,
+          : `Seller wallet needs at least ${inr(minNeeded)} to cover ${Math.round(rules.COMMISSION * 100)}% commission on active deals. Please top up.`,
         'error'
       );
       openSheet('TOP_UP', { wallet: 'seller', minNeeded });

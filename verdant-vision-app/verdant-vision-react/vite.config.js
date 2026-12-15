@@ -4,6 +4,13 @@ import react from '@vitejs/plugin-react';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => (id.includes('gsap') ? 'gsap' : id.includes('node_modules') ? 'vendor' : undefined),
+      },
+    },
+  },
   server: {
     port: 5183,
     strictPort: true,

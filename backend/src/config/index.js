@@ -55,7 +55,7 @@ const schema = z.object({
   // ---- Auth ----
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters').default('local-dev-jwt-secret-change-in-production-32ch'),
   JWT_ISSUER: str('verdant-vision'),
-  ACCESS_TOKEN_TTL: str('7d'),
+  ACCESS_TOKEN_TTL: str('15m'),
   REFRESH_TOKEN_TTL_DAYS: int(30, 1, 365),
   ADMIN_REFRESH_TOKEN_TTL_HOURS: int(12, 1, 720),
   OTP_SECRET: z.string().min(16, 'OTP_SECRET must be at least 16 characters').default('local-dev-otp-secret-change-in-production-32ch'),

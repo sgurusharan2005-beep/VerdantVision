@@ -118,3 +118,34 @@ test('the grower cancels a whole order; a stranger cannot', async () => {
   assert.deepEqual([n.seller, n.buyer], [[], ['Grower cancelled the deal']]);
   assert.match(n.rows[0].body, /₹4 deal fee refunded/);
 });
+
+test('group accept is atomic: failure on item 2 rolls back item 1 stock and notifications', async () => {
+  const o = await order();
+  await notices(o);
+  const firstProdId = o.deals[0].productId;
+  const secondProdId = o.deals[1].productId;
+  const firstBefore = (await db('products').where({ id: firstProdId }).first('qty')).qty;
+  await db('products').where({ id: secondProdId }).update({ qty: 0 });
+
+  const res = await api().post(`/v1/deals/group/${o.group}/accept`).set(auth(o.s.token)).expect(409);
+  assert.equal(res.body.error.code, 'OUT_OF_STOCK');
+
+  assert.deepEqual(await statuses(o.deals), ['pending', 'pending']);
+  assert.equal((await db('products').where({ id: firstProdId }).first('qty')).qty, firstBefore);
+  const n = await notices(o);
+  assert.deepEqual([n.seller, n.buyer], [[], []]);
+});
+
+test('group cancel is atomic: failure on item 2 rolls back item 1 refund and notifications', async () => {
+  const o = await order();
+  await notices(o);
+  await db('deals').where({ id: o.deals[1].id }).update({ createdAt: new Date(Date.now() - 48 * 3600e3) });
+
+  const res = await api().post(`/v1/deals/group/${o.group}/cancel`).set(auth(o.b.token)).expect(409);
+  assert.equal(res.body.error.code, 'WINDOW_CLOSED');
+
+  assert.deepEqual(await statuses(o.deals), ['pending', 'pending']);
+  assert.equal((await balances(o.b.user.id)).buyerWallet, 46);
+  const n = await notices(o);
+  assert.deepEqual([n.seller, n.buyer], [[], []]);
+});
