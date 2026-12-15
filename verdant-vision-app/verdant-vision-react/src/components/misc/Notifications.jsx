@@ -54,9 +54,10 @@ function PushOptIn() {
 }
 
 export default function Notifications() {
-  const { db, setDB, refreshDB } = useDB();
+  const { db, setDB } = useDB();
   const me = useMe();
   const { closeSheet, openSheet, showToast } = useUI();
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const notifications = db.notifications || [];
   const hasRead = notifications.some((n) => n.read);
@@ -76,13 +77,13 @@ export default function Notifications() {
   };
 
   const handleMarkAllRead = async () => {
-    const updated = notifications.map((n) => ({ ...n, read: true }));
-    setDB({ ...db, notifications: updated });
+    const prev = notifications;
+    setDB({ ...db, notifications: notifications.map((n) => ({ ...n, read: true })) });
     if (me) {
       try {
         await api.markNotificationsRead();
-        await refreshDB();
       } catch (e) {
+        setDB({ ...db, notifications: prev });
         showToast(e.message || 'Could not update notifications', 'error');
       }
     }
@@ -95,7 +96,6 @@ export default function Notifications() {
     if (me) {
       try {
         await api.deleteNotification(id);
-        await refreshDB();
       } catch (err) {
         setDB({ ...db, notifications: prev });
         showToast(err.message || 'Could not delete notification', 'error');
@@ -104,12 +104,16 @@ export default function Notifications() {
   };
 
   const handleClear = async (readOnly = false) => {
+    if (!readOnly && hasUnread && !confirmClearAll) {
+      setConfirmClearAll(true);
+      return;
+    }
+    setConfirmClearAll(false);
     const prev = notifications;
     setDB({ ...db, notifications: readOnly ? prev.filter((n) => !n.read) : [] });
     if (me) {
       try {
         await api.clearNotifications(readOnly);
-        await refreshDB();
         showToast(readOnly ? 'Cleared read notifications' : 'Cleared all notifications', 'info');
       } catch (err) {
         setDB({ ...db, notifications: prev });
@@ -142,9 +146,14 @@ export default function Notifications() {
                 Clear read
               </button>
             )}
-            <button type="button" className="link-btn" style={{ color: '#DC2626' }} onClick={() => handleClear(false)}>
-              Clear all
+            <button type="button" className="link-btn" style={{ color: '#DC2626', fontWeight: confirmClearAll ? '700' : undefined }} onClick={() => handleClear(false)}>
+              {confirmClearAll ? 'Confirm clear all?' : 'Clear all'}
             </button>
+            {confirmClearAll && (
+              <button type="button" className="link-btn" onClick={() => setConfirmClearAll(false)}>
+                Cancel
+              </button>
+            )}
           </div>
         )}
 
@@ -193,13 +202,18 @@ export default function Notifications() {
                   title="Delete notification"
                   style={{
                     alignSelf: 'center',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minWidth: '36px',
+                    minHeight: '36px',
                     border: 'none',
                     background: 'transparent',
                     color: '#94A3B8',
                     cursor: 'pointer',
-                    padding: '4px 6px',
                     fontSize: '14px',
                     lineHeight: 1,
+                    borderRadius: '8px',
                   }}
                 >
                   ✕

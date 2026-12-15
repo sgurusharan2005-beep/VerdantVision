@@ -347,7 +347,6 @@ function Data() {
 
 function SystemOps() {
   const { admin } = useAuth();
-  const toast = useToast();
   const [exec, pending] = useAction();
   const [status, setStatus] = useState(null);
   const [err, setErr] = useState(null);
@@ -355,10 +354,9 @@ function SystemOps() {
 
   const load = async () => {
     setErr(null);
-    try {
-      const res = await exec('sys-load', () => getSystemStatus(admin));
-      if (res?.value) setStatus(res.value);
-    } catch (e) { setErr(e.message); }
+    const res = await exec('sys-load', () => getSystemStatus(admin));
+    if (res?.value) setStatus(res.value);
+    else setErr('Could not load diagnostics.');
   };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

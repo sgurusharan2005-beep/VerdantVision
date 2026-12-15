@@ -168,18 +168,35 @@ test('admin product edit: ops can update price and images with notification and 
   assert.equal(restocked.qty, 0);
   assert.equal(restocked.status, 'soldout');
   assert.equal(restocked.unit, 'bunch');
+
+  // Cannot make a 0-stock listing live; stale expectedUpdatedAt returns 409 CONFLICT.
+  await api().patch(`/v1/admin/products/${p.id}`).set(auth(ops.token)).send({ status: 'live' }).expect(409);
+  const conflictRes = await api().patch(`/v1/admin/products/${p.id}`).set(auth(ops.token))
+    .send({ price: 60, expectedUpdatedAt: restocked.updatedAt - 1000 }).expect(409);
+  assert.equal(conflictRes.body.error.code, 'CONFLICT');
+
+  // Raw admin image upload returns storage URL for ops; blocked for support and fake bytes.
+  const pngBytes = Buffer.from(PNG_DATA_URL.split(',')[1], 'base64');
+  await api().post(`/v1/admin/uploads?sellerId=${s.user.id}`).set(auth(support.token)).set('Content-Type', 'image/png').send(pngBytes).expect(403);
+  await api().post(`/v1/admin/uploads?sellerId=${s.user.id}`).set(auth(ops.token)).set('Content-Type', 'image/png').send(Buffer.from('not-an-image')).expect(422);
+  const up = (await api().post(`/v1/admin/uploads?sellerId=${s.user.id}`).set(auth(ops.token)).set('Content-Type', 'image/png').send(pngBytes).expect(201)).body.data;
+  assert.ok(up.url);
+  const withUpload = (await api().patch(`/v1/admin/products/${p.id}`).set(auth(ops.token))
+    .send({ images: [up.url], expectedUpdatedAt: restocked.updatedAt }).expect(200)).body.data;
+  assert.deepEqual(withUpload.images, [up.url]);
 });
 
-test('bulk cancel open deals refunds buyers, restores accepted stock, and audits', async () => {
+test('bulk cancel open deals refunds buyers, restores accepted stock, groups notices, and audits', async () => {
   const s = await signUp({ role: 'seller' });
   const b = await signUp();
   const p1 = await liveListing(s, { name: 'Tomato', price: 40, qty: 5 });
   const p2 = await liveListing(s, { name: 'Mint', price: 20, qty: 4 });
   await setWallet(b.user.id, 'buyer', 20);
   await setWallet(s.user.id, 'seller', 50);
-  const d1 = (await api().post('/v1/deals').set(auth(b.token)).send({ productId: p1.id, qty: 2 }).expect(201)).body.data;
-  const d2 = (await api().post('/v1/deals').set(auth(b.token)).send({ productId: p2.id, qty: 1 }).expect(201)).body.data;
+  const created = (await api().post('/v1/deals').set(auth(b.token)).send({ items: [{ productId: p1.id, qty: 2 }, { productId: p2.id, qty: 1 }] }).expect(201)).body.data;
+  const [d1, d2] = created;
   await api().post(`/v1/deals/${d1.id}/accept`).set(auth(s.token)).expect(200);
+  await db('notifications').del();
 
   await api().post('/v1/admin/deals/bulk-cancel').set(auth(support.token)).send({ ids: [d1.id, d2.id], reason: 'Stale order cleanup' }).expect(403);
   const out = (await api().post('/v1/admin/deals/bulk-cancel').set(auth(ops.token)).send({ ids: [d1.id, d2.id], reason: 'Stale order cleanup' }).expect(200)).body.data;
@@ -187,6 +204,9 @@ test('bulk cancel open deals refunds buyers, restores accepted stock, and audits
   assert.ok(out.totalRefund > 0);
   assert.equal((await balances(b.user.id)).buyerWallet, 20);
   assert.equal((await db('products').where({ id: p1.id }).first()).qty, 5);
+  const buyerNotes = (await api().get('/v1/notifications').set(auth(b.token)).expect(200)).body.data;
+  assert.equal(buyerNotes.length, 1, 'grouped order emits one buyer notice');
+  assert.match(buyerNotes[0].body, /2 items \(/);
 });
 
 test('system diagnostics & jobs: data.manage only, reports health and runs housekeeping', async () => {

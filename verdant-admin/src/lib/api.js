@@ -44,14 +44,15 @@ function refreshSession(failedToken = '') {
   return refreshing;
 }
 
-async function req(method, path, body, { auth = true, retried = false } = {}) {
+async function req(method, path, body, { auth = true, retried = false, headers = {} } = {}) {
   const token = auth ? readAdminToken() : '';
+  const isRaw = body instanceof Blob || body instanceof ArrayBuffer || body instanceof Uint8Array;
   let res;
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body)
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(!isRaw && body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      body: body === undefined ? undefined : isRaw ? body : JSON.stringify(body)
     });
   } catch {
     throw new ApiError('Cannot reach the server. Check your connection and that the API is running.', 0, 'NETWORK');
@@ -60,7 +61,7 @@ async function req(method, path, body, { auth = true, retried = false } = {}) {
   const json = await res.json().catch(() => ({}));
   if (res.ok) return json.data;
   if (res.status === 401 && token && !retried) {
-    if (await refreshSession(token)) return req(method, path, body, { auth, retried: true });
+    if (await refreshSession(token)) return req(method, path, body, { auth, retried: true, headers });
     writeSession(null);
     expiredListeners.forEach(fn => fn());
   }
@@ -73,6 +74,7 @@ export const api = {
   put: (path, body = {}) => req('PUT', path, body),
   patch: (path, body = {}) => req('PATCH', path, body),
   del: path => req('DELETE', path),
+  uploadImage: (file, sellerId = '') => req('POST', `/v1/admin/uploads${sellerId ? `?sellerId=${encodeURIComponent(sellerId)}` : ''}`, file, { headers: { 'Content-Type': file.type || 'image/jpeg' } }),
   login: (email, password) => req('POST', '/v1/admin/auth/login', { email, password }, { auth: false }),
   logout: refreshToken => req('POST', '/v1/admin/auth/logout', { refreshToken }, { auth: false }),
   health: () => req('GET', '/health/ready', undefined, { auth: false })

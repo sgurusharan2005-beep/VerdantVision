@@ -1,15 +1,17 @@
 /* Admin operations — server-side versions of verdant-admin/src/services
    (userService, verificationService, productService, dealService, reviewService, riskService).
    Every write: permission check → one transaction → notification to the customer → audit entry. */
-import { Router } from 'express';
+import express, { Router } from 'express';
+import config from '../../config/index.js';
 import db from '../../db/index.js';
 import { parse, v, z, page } from '../../lib/validate.js';
-import { rule, notFound } from '../../lib/errors.js';
+import { rule, notFound, validation } from '../../lib/errors.js';
 import { newId, round2, inr, shortId, newVerifyId } from '../../lib/util.js';
 import { moveMoney, notify, audit, getSetting, setSetting } from '../../domain/common.js';
 import { VERIFY_CHECKS, SUSPEND_REASONS, DEAL_STATUSES, PRODUCT_STATUSES, CATEGORIES, CAT_EMOJI } from '../../domain/constants.js';
 import { adminUserDTO, productDTO, dealDTO, txnDTO, ticketDTO } from '../../domain/dto.js';
 import { requirePerm as perm, ctx } from '../../middleware/index.js';
+import { storage, sniffImage } from '../../adapters/storage.js';
 import { statusAfterVerify, ingestImages } from '../products/service.js';
 
 const r = Router();
@@ -213,6 +215,18 @@ r.post('/products/feature', perm('products.manage'), async (req, res) => {
   res.json({ data: { updated: n } });
 });
 
+r.post('/uploads', perm('products.manage'), express.raw({ type: ['image/*', 'application/octet-stream'], limit: config.uploadMaxBytes }), async (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || !buf.length) throw validation('Send the image bytes with Content-Type: image/jpeg, image/png or image/webp.');
+  const kind = sniffImage(buf);
+  if (!kind) throw validation('Only JPEG, PNG or WebP photos are allowed.');
+  const rawSeller = req.query.sellerId ? String(req.query.sellerId).trim() : '';
+  const folder = /^[\w-]+$/.test(rawSeller) ? rawSeller : 'admin';
+  const s = await storage();
+  const out = await s.put(`products/${folder}/${newId('img')}.${kind.ext}`, buf, kind.type);
+  res.status(201).json({ data: { url: out.url, key: out.key, contentType: kind.type, size: buf.length } });
+});
+
 const editProductBody = z.object({
   price: z.coerce.number().finite().positive('Enter a price above ₹0').max(100000, 'That price looks too high').optional(),
   qty: z.coerce.number().finite().min(0, 'Stock cannot be negative').max(100000).optional(),
@@ -221,6 +235,7 @@ const editProductBody = z.object({
   unit: z.string().trim().min(1, 'Enter a unit').max(20).optional(),
   desc: z.string().trim().max(1000).optional(),
   images: z.array(z.string().min(1)).max(4, 'Keep at most 4 photos').optional(),
+  expectedUpdatedAt: z.coerce.number().finite().positive().optional(),
   note: z.string().trim().max(300).default('')
 }).refine(x => ['price', 'qty', 'status', 'category', 'unit', 'desc', 'images'].some(k => x[k] !== undefined), { message: 'Change at least one listing field first.' });
 
@@ -229,9 +244,13 @@ r.patch('/products/:id', perm('products.manage'), async (req, res) => {
   const target = await db('products').where({ id: req.params.id }).first('id', 'sellerId');
   if (!target) throw notFound('Listing');
   const nextImages = b.images !== undefined ? await ingestImages(target.sellerId, b.images) : undefined;
+  let removedUrls = [];
   const updated = await db.transaction(async trx => {
     const p = await trx('products').where({ id: req.params.id }).forUpdate().first();
     if (!p) throw notFound('Listing');
+    if (b.expectedUpdatedAt !== undefined && Number(p.updatedAt) !== b.expectedUpdatedAt) {
+      throw rule('This listing was updated elsewhere. Refresh and try again.', 'CONFLICT');
+    }
     const patch = {};
     const changes = [];
     if (b.price !== undefined) {
@@ -261,9 +280,13 @@ r.patch('/products/:id', perm('products.manage'), async (req, res) => {
       patch.description = b.desc;
       changes.push('description updated');
     }
+    const effectiveQty = patch.qty !== undefined ? patch.qty : Number(p.qty);
     if (b.status !== undefined && b.status !== p.status) {
       if (!['verified', 'live', 'paused', 'soldout'].includes(p.status)) {
         throw rule(`Cannot set status to ${b.status} while listing is ${p.status}.`);
+      }
+      if (b.status === 'live' && effectiveQty <= 0) {
+        throw rule('Set stock above 0 before making a listing live.');
       }
       patch.status = b.status;
       if (b.status === 'live') patch.pausedByAdmin = false;
@@ -273,6 +296,7 @@ r.patch('/products/:id', perm('products.manage'), async (req, res) => {
       if (autoStatus !== p.status) patch.status = autoStatus;
     }
     if (nextImages !== undefined && JSON.stringify(p.images || []) !== JSON.stringify(nextImages)) {
+      removedUrls = (p.images || []).filter(u => typeof u === 'string' && !nextImages.includes(u));
       patch.images = JSON.stringify(nextImages);
       changes.push(`photos (${nextImages.length})`);
     }
@@ -283,6 +307,11 @@ r.patch('/products/:id', perm('products.manage'), async (req, res) => {
     await audit(trx, ctx(req), 'Listing updated', detail, { type: 'product', id: p.id, userId: p.sellerId });
     return row;
   });
+  if (removedUrls.length) {
+    const s = await storage();
+    const prefix = `${s.baseUrl}/products/`;
+    await Promise.all(removedUrls.filter(u => u.startsWith(prefix)).map(u => s.remove(u.slice(s.baseUrl.length + 1))));
+  }
   res.json({ data: productDTO(updated, { admin: true }) });
 });
 
@@ -309,7 +338,7 @@ r.get('/deals/:id', perm('deals.view'), async (req, res) => {
   res.json({ data: { ...dealDTO(d, messages, { admin: true }), buyer: adminUserDTO(buyer), seller: adminUserDTO(seller), activity } });
 });
 
-async function cancelOneDeal(trx, req, d, reason) {
+async function cancelOneDeal(trx, req, d, reason, { notifyParties = true } = {}) {
   if (d.status === 'accepted' && d.productId) {
     const p = await trx('products').where({ id: d.productId }).forUpdate().first();
     if (p) await trx('products').where({ id: p.id }).update({ qty: round2(p.qty + d.qty), ...(p.status === 'soldout' ? { status: 'live' } : {}), updatedAt: trx.fn.now() });
@@ -318,13 +347,15 @@ async function cancelOneDeal(trx, req, d, reason) {
   if (refund > 0) await moveMoney(trx, { userId: d.buyerId, wallet: 'buyer', amount: refund, title: `Refund · deal cancelled by support (${d.name})`, refType: 'deal', refId: d.id });
   const dispute = d.dispute && !d.dispute.resolvedAt ? JSON.stringify({ ...d.dispute, resolvedAt: Date.now(), resolvedBy: req.admin.email, resolution: 'Deal cancelled and refunded' }) : undefined;
   const [row] = await trx('deals').where({ id: d.id }).update({ status: 'cancelled', cancelledBy: 'admin', cancelReason: reason, closedAt: trx.fn.now(), refund: d.fee, ...(dispute ? { dispute } : {}), updatedAt: trx.fn.now() }).returning('*');
-  await notify(trx, d.buyerId, 'buyer', '🛑', 'Deal cancelled by support', `${reason}. ${inr(refund)} refunded to your wallet.`, { deal: d.id });
-  await notify(trx, d.sellerId, 'seller', '🛑', 'Deal cancelled by support', `The deal for ${d.name} was cancelled: ${reason}.`, { deal: d.id });
+  if (notifyParties) {
+    await notify(trx, d.buyerId, 'buyer', '🛑', 'Deal cancelled by support', `${reason}. ${inr(refund)} refunded to your wallet.`, { deal: d.id });
+    await notify(trx, d.sellerId, 'seller', '🛑', 'Deal cancelled by support', `The deal for ${d.name} was cancelled: ${reason}.`, { deal: d.id });
+  }
   await audit(trx, ctx(req), 'Deal cancelled by admin', `${shortId(d.id)} ${d.name} ${inr(d.amount)} — ${reason} · refund ${inr(refund)}`, { type: 'deal', id: d.id });
-  return row;
+  return { row, refund };
 }
 
-/** Support cancels open deals in bulk: full fee refund, reserved stock released, both parties told. */
+/** Support cancels open deals in bulk: full fee refund, reserved stock released, grouped notices per order. */
 r.post('/deals/bulk-cancel', perm('deals.manage'), async (req, res) => {
   const b = parse(z.object({
     ids: z.array(v.id).min(1, 'Select at least one deal').max(100),
@@ -334,9 +365,20 @@ r.post('/deals/bulk-cancel', perm('deals.manage'), async (req, res) => {
     const rows = await trx('deals').whereIn('id', b.ids).whereIn('status', ['pending', 'accepted']).orderBy('id', 'asc').forUpdate();
     if (!rows.length) throw rule('No open deals selected to cancel.');
     let totalRefund = 0;
+    const byGroup = new Map();
     for (const row of rows) {
-      await cancelOneDeal(trx, req, row, b.reason);
-      totalRefund = round2(totalRefund + round2(row.fee - (row.refund || 0)));
+      const { row: cancelled, refund } = await cancelOneDeal(trx, req, row, b.reason, { notifyParties: false });
+      totalRefund = round2(totalRefund + refund);
+      const gk = cancelled.orderGroupId || cancelled.id;
+      const entry = byGroup.get(gk) || { buyerId: cancelled.buyerId, sellerId: cancelled.sellerId, dealId: cancelled.id, names: [], refund: 0 };
+      entry.names.push(cancelled.name);
+      entry.refund = round2(entry.refund + refund);
+      byGroup.set(gk, entry);
+    }
+    for (const g of byGroup.values()) {
+      const label = g.names.length > 1 ? `${g.names.length} items (${g.names.join(', ')})` : g.names[0];
+      await notify(trx, g.buyerId, 'buyer', '🛑', 'Deal cancelled by support', `${label}: ${b.reason}. ${inr(g.refund)} refunded to your wallet.`, { deal: g.dealId });
+      await notify(trx, g.sellerId, 'seller', '🛑', 'Deal cancelled by support', `The deal for ${label} was cancelled: ${b.reason}.`, { deal: g.dealId });
     }
     return { cancelled: rows.length, totalRefund };
   });
@@ -346,7 +388,7 @@ r.post('/deals/bulk-cancel', perm('deals.manage'), async (req, res) => {
 /** Support cancels an open deal: the full fee is refunded, reserved stock released, both parties told. */
 r.post('/deals/:id/cancel', perm('deals.manage'), async (req, res) => {
   const { reason } = parse(z.object({ reason: text(5, 'Give a reason — both parties will see it') }), req.body);
-  const d = await db.transaction(async trx => {
+  const { row: d } = await db.transaction(async trx => {
     const row = await trx('deals').where({ id: req.params.id }).forUpdate().first();
     if (!row) throw notFound('Deal');
     if (!['pending', 'accepted'].includes(row.status)) throw rule(`A ${row.status} deal can't be cancelled.`);

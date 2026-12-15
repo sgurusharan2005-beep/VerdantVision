@@ -1,8 +1,8 @@
 /* Settings, team, RBAC and data → /v1/admin/settings|team|rbac|me|backup */
 import { call, fail, enc } from './core';
-import { getSnapshot } from '../data/store';
-import { DEFAULT_SETTINGS, DEFAULT_ADMIN_CONFIG, getRoles } from '../data/constants';
-import { readSession, writeSession } from '../lib/api';
+import { getSnapshot, syncFromServer } from '../data/store';
+import { DEFAULT_SETTINGS, DEFAULT_ADMIN_CONFIG, getRoles, can } from '../data/constants';
+import { readSession, writeSession, api as rawApi } from '../lib/api';
 import { round2 } from '../lib/format';
 
 export function validateRules(S) {
@@ -106,8 +106,12 @@ export const logBackup = actor => call(actor, 'data.manage', api => api.post('/v
 
 /* ---------- System health & maintenance jobs ---------- */
 export function getSystemStatus(actor) {
-  return call(actor, 'data.manage', api => api.get('/v1/admin/system/status'));
+  if (!can(actor, 'data.manage')) fail("Your admin role doesn't allow this action.");
+  return rawApi.get('/v1/admin/system/status');
 }
-export function runSystemJob(actor, name) {
-  return call(actor, 'data.manage', api => api.post(`/v1/admin/system/jobs/${enc(name)}`, {}));
+export async function runSystemJob(actor, name) {
+  if (!can(actor, 'data.manage')) fail("Your admin role doesn't allow this action.");
+  const out = await rawApi.post(`/v1/admin/system/jobs/${enc(name)}`, {});
+  if (name === 'auto-verify' && out?.result?.approved > 0) await syncFromServer().catch(() => {});
+  return out;
 }

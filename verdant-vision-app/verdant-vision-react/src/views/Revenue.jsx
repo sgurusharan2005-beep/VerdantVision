@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { useDB, useMe, useSettings } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
 import { inr, sellerStats, fmtDate, fmtTime } from '../data/store';
+import { api } from '../api/client';
 import { haptic } from '../utils/haptics';
 import { ChartBarIcon, InfoIcon, WalletIcon } from '../components/common/Icons';
 
@@ -10,9 +11,10 @@ export default function Revenue() {
   const { db } = useDB();
   const me = useMe();
   const rules = useSettings();
-  const { openSheet } = useUI();
+  const { openSheet, showToast } = useUI();
   const rootRef = useRef(null);
   const [selectedDayIdx, setSelectedDayIdx] = React.useState(6);
+  const [exportingCsv, setExportingCsv] = React.useState(false);
 
   const stats = me ? sellerStats(db, me.id) : null;
   const sellerTxns = me
@@ -443,14 +445,31 @@ export default function Revenue() {
                 type="button"
                 className="link-btn"
                 style={{ fontSize: '11px' }}
-                onClick={() => {
+                disabled={exportingCsv}
+                onClick={async () => {
+                  setExportingCsv(true);
+                  let exportRows = sellerTxns;
+                  try {
+                    const all = [];
+                    for (let offset = 0; offset < 2000; offset += 200) {
+                      const batch = await api.getWalletTxns('seller', { limit: 200, offset });
+                      if (!Array.isArray(batch) || !batch.length) break;
+                      all.push(...batch);
+                      if (batch.length < 200) break;
+                    }
+                    if (all.length) exportRows = all;
+                  } catch {
+                    showToast('Exported cached entries (could not fetch full history)', 'info');
+                  } finally {
+                    setExportingCsv(false);
+                  }
                   const esc = (v) => {
                     const s = String(v ?? '');
                     const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
                     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
                   };
                   const header = ['Date', 'Description', 'Amount (INR)', 'Balance After (INR)'];
-                  const rows = sellerTxns.map((t) => [
+                  const rows = exportRows.map((t) => [
                     new Date(t.at).toISOString(),
                     t.title,
                     t.amount,
@@ -466,7 +485,7 @@ export default function Revenue() {
                   setTimeout(() => URL.revokeObjectURL(url), 1000);
                 }}
               >
-                Export CSV
+                {exportingCsv ? 'Exporting…' : 'Export CSV'}
               </button>
             )}
           </div>

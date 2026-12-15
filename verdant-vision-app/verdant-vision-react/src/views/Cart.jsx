@@ -1,4 +1,4 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
+import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
 import gsap from 'gsap';
 import { useDB, useMe, useCart, useSettings } from '../context/DBContext';
 import { useUI } from '../context/UIContext';
@@ -18,6 +18,14 @@ export default function Cart() {
   const [tab, setTab] = useState('cart'); // 'cart' | 'deals'
   const [dealFilter, setDealFilter] = useState('active'); // 'active' | 'completed' | 'all'
   const crateRef = useRef(null);
+
+  useEffect(() => {
+    const onSwitchTab = (e) => {
+      if (e.detail === 'cart' || e.detail === 'deals') setTab(e.detail);
+    };
+    window.addEventListener('vv:cart-tab', onSwitchTab);
+    return () => window.removeEventListener('vv:cart-tab', onSwitchTab);
+  }, []);
 
   const cartKey = db.session.userId || 'guest';
 
@@ -94,9 +102,16 @@ export default function Cart() {
     return () => ctx.revert();
   }, [tab, cartSignature, cartItems.length]);
 
-  const handleUpdateQty = (productId, newQty) => {
+  const minQtyFor = (product) => {
+    const avail = Number(product?.qty);
+    return avail > 0 && avail < 1 ? Math.round(avail * 100) / 100 : 1;
+  };
+  const stepFor = (item) => (Number(item.product.qty) < 1 || item.qty % 1 !== 0 ? 0.5 : 1);
+
+  const handleUpdateQty = (productId, newQty, minAllowed = 1) => {
+    const nextQty = Math.round(Math.max(minAllowed, newQty) * 100) / 100;
     const updated = cart.map((item) =>
-      item.productId === productId ? { ...item, qty: Math.max(1, newQty) } : item
+      item.productId === productId ? { ...item, qty: nextQty } : item
     );
     syncCart(updated);
   };
@@ -108,6 +123,10 @@ export default function Cart() {
   };
 
   const handleInitiateSingle = (item) => {
+    if (item.unavailable || item.exceedsStock) {
+      showToast('Update item quantity or remove unavailable item first.', 'error');
+      return;
+    }
     if (!me) {
       openSheet('REGISTER', { initialRole: 'buyer' });
       return;
@@ -277,8 +296,8 @@ export default function Cart() {
                           <button
                             type="button"
                             className="qc-step-btn"
-                            onClick={() => handleUpdateQty(item.productId, item.qty - 1)}
-                            disabled={item.qty <= 1 || item.unavailable}
+                            onClick={() => handleUpdateQty(item.productId, item.qty - stepFor(item), minQtyFor(item.product))}
+                            disabled={item.qty <= minQtyFor(item.product) || item.unavailable}
                             aria-label="Decrease quantity"
                           >
                             −
@@ -289,7 +308,7 @@ export default function Cart() {
                           <button
                             type="button"
                             className="qc-step-btn"
-                            onClick={() => handleUpdateQty(item.productId, item.qty + 1)}
+                            onClick={() => handleUpdateQty(item.productId, Math.min(Number(item.product.qty), item.qty + stepFor(item)), minQtyFor(item.product))}
                             disabled={item.unavailable || item.qty >= item.product.qty}
                             aria-label="Increase quantity"
                           >

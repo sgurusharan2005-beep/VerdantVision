@@ -146,6 +146,7 @@ export const api = {
   sendDealMessage: (id, text) => request(`/v1/deals/${id}/messages`, { method: 'POST', body: { text } }),
 
   // Wallet
+  getWalletTxns: (wallet, { limit = 200, offset = 0 } = {}) => request(`/v1/wallet/txns?limit=${limit}&offset=${offset}${wallet ? `&wallet=${encodeURIComponent(wallet)}` : ''}`),
   topUpWallet: (wallet, amount) => request('/v1/wallet/topup', { method: 'POST', body: { wallet, amount } }),
   createTopupOrder: (wallet, amount) => request('/v1/wallet/topups', { method: 'POST', body: { wallet, amount } }),
   confirmTopup: (id, payload = {}) => request(`/v1/wallet/topups/${id}/confirm`, { method: 'POST', body: payload }),

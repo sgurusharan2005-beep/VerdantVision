@@ -627,6 +627,7 @@ export default function DealDetail({ deal, groupDeals = null }) {
                 }
                 syncCart(next);
                 closeSheet();
+                window.dispatchEvent(new CustomEvent('vv:cart-tab', { detail: 'cart' }));
                 window.location.hash = '#/cart';
                 showToast(
                   skipped ? `Added ${added} item(s) to basket (${skipped} out of stock).` : `Added ${added} item(s) to your basket!`,

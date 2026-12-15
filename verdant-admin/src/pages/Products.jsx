@@ -4,21 +4,18 @@ import { useDB } from '../data/store';
 import { useAuth } from '../context/AuthContext';
 import { userOf, productVisible } from '../data/selectors';
 import { CATEGORIES, HIDE_REASONS } from '../data/constants';
-import { setFeatured, hideListings, unhideListings, updateListing } from '../services/productService';
+import { setFeatured, hideListings, unhideListings, updateListing, uploadListingImage } from '../services/productService';
 import { inr, fmtDate, fmtDateTime, matches, ago, sum } from '../lib/format';
 import { exportCSV } from '../lib/files';
 import { PageHead, Card, DataTable, SearchBox, FilterChips, Button, Chip, ProductCell, ProductStatus, Modal, KV, Banner, UserCell, Lightbox, ConfirmDialog, Field, Icon, useAction } from '../components/ui';
 import SavedViews from '../components/SavedViews';
 import { useToast } from '../context/ToastContext';
 
-const readImageFile = (file) => new Promise((resolve, reject) => {
-  if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) return reject(new Error('Only JPEG, PNG, or WebP photos are allowed.'));
-  if (file.size > 3 * 1024 * 1024) return reject(new Error(`"${file.name}" exceeds the 3 MB photo limit.`));
-  const fr = new FileReader();
-  fr.onload = () => resolve(String(fr.result || ''));
-  fr.onerror = () => reject(new Error(`Could not read "${file.name}".`));
-  fr.readAsDataURL(file);
-});
+const validateImageFile = (file) => {
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) throw new Error('Only JPEG, PNG, or WebP photos are allowed.');
+  if (file.size > 3 * 1024 * 1024) throw new Error(`"${file.name}" exceeds the 3 MB photo limit.`);
+  return { preview: URL.createObjectURL(file), file };
+};
 
 function ProductPanel({ p, db, onClose, onHide }) {
   const { admin, can } = useAuth();
@@ -38,8 +35,14 @@ function ProductPanel({ p, db, onClose, onHide }) {
   const fileRef = useRef(null);
   const canToggleStatus = ['verified', 'live', 'paused', 'soldout'].includes(p.status);
 
+  const revokeDrafts = (list) => {
+    (list || []).forEach(x => { if (x && typeof x === 'object' && x.preview) URL.revokeObjectURL(x.preview); });
+  };
+  useEffect(() => () => revokeDrafts(draftImages), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!editing) {
+      revokeDrafts(draftImages);
       setPriceInput(p.price ? String(p.price) : '');
       setQtyInput(p.qty != null ? String(p.qty) : '0');
       setStatusInput(p.status);
@@ -58,6 +61,7 @@ function ProductPanel({ p, db, onClose, onHide }) {
   const reports = db.reports.filter(r => r.productId === p.id);
 
   const startEdit = () => {
+    revokeDrafts(draftImages);
     setPriceInput(p.price ? String(p.price) : '');
     setQtyInput(p.qty != null ? String(p.qty) : '0');
     setStatusInput(p.status);
@@ -70,14 +74,14 @@ function ProductPanel({ p, db, onClose, onHide }) {
     setEditing(true);
   };
 
-  const onPickFiles = async (e) => {
+  const onPickFiles = (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
     const slotsLeft = 4 - draftImages.length;
     if (slotsLeft <= 0) { setEditErr('Maximum 4 photos per listing. Remove one first.'); return; }
     try {
-      const added = await Promise.all(files.slice(0, slotsLeft).map(readImageFile));
+      const added = files.slice(0, slotsLeft).map(validateImageFile);
       setDraftImages(prev => [...prev, ...added].slice(0, 4));
       setEditErr(null);
       if (files.length > slotsLeft) toast(`Added ${slotsLeft} photo(s); max 4 photos per listing.`);
@@ -85,6 +89,16 @@ function ProductPanel({ p, db, onClose, onHide }) {
       setEditErr(err.message);
     }
   };
+
+  const removeDraftImage = (idx) => {
+    setDraftImages(prev => {
+      const item = prev[idx];
+      if (item && typeof item === 'object' && item.preview) URL.revokeObjectURL(item.preview);
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const draftSignature = (list) => JSON.stringify(list.map(x => (typeof x === 'string' ? x : `__new__:${x.file?.name || ''}`)));
 
   const saveEdit = async () => {
     setEditErr(null);
@@ -96,7 +110,7 @@ function ProductPanel({ p, db, onClose, onHide }) {
     const categoryChanged = categoryInput !== p.category;
     const unitChanged = unitInput.trim() !== (p.unit || '');
     const descChanged = descInput.trim() !== (p.desc || '').trim();
-    const imagesChanged = JSON.stringify(draftImages) !== JSON.stringify(p.images || []);
+    const imagesChanged = draftSignature(draftImages) !== JSON.stringify(p.images || []);
     if (!priceChanged && !qtyChanged && !statusChanged && !categoryChanged && !unitChanged && !descChanged && !imagesChanged) {
       setEditErr('Change at least one listing field before saving.');
       return;
@@ -109,24 +123,34 @@ function ProductPanel({ p, db, onClose, onHide }) {
       setEditErr('Stock quantity must be between 0 and 1,00,000.');
       return;
     }
+    const resultingQty = qtyChanged ? nextQtyNum : Number(p.qty || 0);
+    if (statusChanged && statusInput === 'live' && resultingQty <= 0) {
+      setEditErr('Set stock above 0 before making a listing live.');
+      return;
+    }
     if (unitChanged && !unitInput.trim()) {
       setEditErr('Enter a unit (e.g. kg, bunch).');
       return;
     }
-    try {
-      const ok = await exec('edit', () => updateListing(admin, p.id, {
+    const ok = await exec('edit', async () => {
+      const uploadedUrls = imagesChanged
+        ? await Promise.all(draftImages.map(entry => (typeof entry === 'string' ? entry : uploadListingImage(admin, entry.file, p.sellerId))))
+        : undefined;
+      return updateListing(admin, p.id, {
         ...(priceChanged ? { price: nextPriceNum } : {}),
         ...(qtyChanged ? { qty: nextQtyNum } : {}),
         ...(statusChanged ? { status: statusInput } : {}),
         ...(categoryChanged ? { category: categoryInput } : {}),
         ...(unitChanged ? { unit: unitInput.trim() } : {}),
         ...(descChanged ? { desc: descInput.trim() } : {}),
-        ...(imagesChanged ? { images: draftImages } : {}),
+        ...(uploadedUrls !== undefined ? { images: uploadedUrls } : {}),
+        ...(p.updatedAt ? { expectedUpdatedAt: p.updatedAt } : {}),
         note: editNote
-      }), 'Listing updated');
-      if (ok) setEditing(false);
-    } catch (err) {
-      setEditErr(err.message);
+      });
+    }, 'Listing updated');
+    if (ok) {
+      revokeDrafts(draftImages);
+      setEditing(false);
     }
   };
 
@@ -188,17 +212,20 @@ function ProductPanel({ p, db, onClose, onHide }) {
             </div>
             {draftImages.length ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                {draftImages.map((src, i) => (
-                  <div key={`${i}-${src.slice(0, 32)}`} style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center', padding: 6, borderRadius: 8, border: '1px solid var(--line, #dbe4de)', background: '#fff' }}>
-                    <img src={src} alt={`${p.name} ${i + 1}`} style={{ width: 76, height: 76, objectFit: 'cover', borderRadius: 6 }} />
-                    <div className="row-tight">
-                      {i === 0 ? <Chip tone="ok">Cover</Chip> : (
-                        <Button size="sm" onClick={() => setDraftImages(prev => [prev[i], ...prev.filter((_, idx) => idx !== i)])}>Make cover</Button>
-                      )}
-                      <Button size="sm" variant="danger" aria-label={`Remove photo ${i + 1}`} onClick={() => setDraftImages(prev => prev.filter((_, idx) => idx !== i))}>Remove</Button>
+                {draftImages.map((entry, i) => {
+                  const src = typeof entry === 'string' ? entry : entry.preview;
+                  return (
+                    <div key={`${i}-${src.slice(0, 32)}`} style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center', padding: 6, borderRadius: 8, border: '1px solid var(--line, #dbe4de)', background: '#fff' }}>
+                      <img src={src} alt={`${p.name} ${i + 1}`} style={{ width: 76, height: 76, objectFit: 'cover', borderRadius: 6 }} />
+                      <div className="row-tight">
+                        {i === 0 ? <Chip tone="ok">Cover</Chip> : (
+                          <Button size="sm" onClick={() => setDraftImages(prev => [prev[i], ...prev.filter((_, idx) => idx !== i)])}>Make cover</Button>
+                        )}
+                        <Button size="sm" variant="danger" aria-label={`Remove photo ${i + 1}`} onClick={() => removeDraftImage(i)}>Remove</Button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="hint">No custom photos — buyers will see the default catalogue stand-in photo until a photo is uploaded.</p>
