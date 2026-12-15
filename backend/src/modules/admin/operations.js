@@ -10,7 +10,7 @@ import { moveMoney, notify, audit, getSetting, setSetting } from '../../domain/c
 import { VERIFY_CHECKS, SUSPEND_REASONS, DEAL_STATUSES, PRODUCT_STATUSES } from '../../domain/constants.js';
 import { adminUserDTO, productDTO, dealDTO, txnDTO, ticketDTO } from '../../domain/dto.js';
 import { requirePerm as perm, ctx } from '../../middleware/index.js';
-import { statusAfterVerify } from '../products/service.js';
+import { statusAfterVerify, ingestImages } from '../products/service.js';
 
 const r = Router();
 export default r;
@@ -211,6 +211,43 @@ r.post('/products/feature', perm('products.manage'), async (req, res) => {
     return list.length;
   });
   res.json({ data: { updated: n } });
+});
+
+const editProductBody = z.object({
+  price: z.coerce.number().finite().positive('Enter a price above ₹0').max(100000, 'That price looks too high').optional(),
+  images: z.array(z.string().min(1)).max(4, 'Keep at most 4 photos').optional(),
+  note: z.string().trim().max(300).default('')
+}).refine(x => x.price !== undefined || x.images !== undefined, { message: 'Change the price or photos first.' });
+
+r.patch('/products/:id', perm('products.manage'), async (req, res) => {
+  const b = parse(editProductBody, req.body);
+  const target = await db('products').where({ id: req.params.id }).first('id', 'sellerId');
+  if (!target) throw notFound('Listing');
+  const nextImages = b.images !== undefined ? await ingestImages(target.sellerId, b.images) : undefined;
+  const updated = await db.transaction(async trx => {
+    const p = await trx('products').where({ id: req.params.id }).forUpdate().first();
+    if (!p) throw notFound('Listing');
+    const patch = {};
+    const changes = [];
+    if (b.price !== undefined) {
+      const nextPrice = round2(b.price);
+      if (nextPrice !== Number(p.price)) {
+        patch.price = nextPrice;
+        changes.push(`price ${Number(p.price) > 0 ? `${inr(p.price)} → ` : ''}${inr(nextPrice)}`);
+      }
+    }
+    if (nextImages !== undefined && JSON.stringify(p.images || []) !== JSON.stringify(nextImages)) {
+      patch.images = JSON.stringify(nextImages);
+      changes.push(`photos (${nextImages.length})`);
+    }
+    if (!changes.length) throw rule('No price or photo changes to save.');
+    const [row] = await trx('products').where({ id: p.id }).update({ ...patch, updatedAt: trx.fn.now() }).returning('*');
+    const detail = `${p.name}: ${changes.join(', ')}${b.note ? ` — ${b.note}` : ''}`;
+    await notify(trx, p.sellerId, 'seller', '✏️', 'Listing updated by admin', `Your ${detail}.`, { product: p.id });
+    await audit(trx, ctx(req), 'Listing updated', detail, { type: 'product', id: p.id, userId: p.sellerId });
+    return row;
+  });
+  res.json({ data: productDTO(updated, { admin: true }) });
 });
 
 /* ================= DEALS ================= */

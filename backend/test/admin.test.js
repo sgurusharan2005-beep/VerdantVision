@@ -143,3 +143,23 @@ test('automations: scheduled run is claimed once; cooldown blocks repeat message
   const n = (await api().get('/v1/notifications').set(auth(u.token)).expect(200)).body.data.find(x => x.title.startsWith('Hello'));
   assert.equal(n.title, 'Hello Test', '{name} is the first name');
 });
+
+test('admin product edit: ops can update price and images with notification and audit', async () => {
+  const s = await signUp({ role: 'seller' });
+  const p = await liveListing(s, { name: 'Spinach', price: 40 });
+  await api().patch(`/v1/admin/products/${p.id}`).set(auth(support.token)).send({ price: 55 }).expect(403);
+  await api().patch(`/v1/admin/products/${p.id}`).set(auth(ops.token)).send({ images: ['not-an-image'] }).expect(422);
+
+  const edited = (await api().patch(`/v1/admin/products/${p.id}`).set(auth(ops.token))
+    .send({ price: 55, images: [PNG_DATA_URL], note: 'Corrected harvest price and cover' }).expect(200)).body.data;
+  assert.equal(edited.price, 55);
+  assert.equal(edited.images.length, 1);
+  assert.ok(!edited.images[0].startsWith('data:'), 'data URL stored cleanly in storage');
+
+  const n = (await api().get('/v1/notifications').set(auth(s.token)).expect(200)).body.data.find(x => x.title === 'Listing updated by admin');
+  assert.ok(n);
+  assert.match(n.body, /Spinach: price ₹40 → ₹55, photos \(1\)/);
+
+  const logs = (await api().get(`/v1/admin/audit?refId=${p.id}`).set(auth(sup.token)).expect(200)).body.data;
+  assert.ok(logs.some(a => a.action === 'Listing updated'));
+});

@@ -1,35 +1,157 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useDB } from '../data/store';
 import { useAuth } from '../context/AuthContext';
 import { userOf, productVisible } from '../data/selectors';
 import { CATEGORIES, HIDE_REASONS } from '../data/constants';
-import { setFeatured, hideListings, unhideListings } from '../services/productService';
+import { setFeatured, hideListings, unhideListings, updateListing } from '../services/productService';
 import { inr, fmtDate, fmtDateTime, matches, ago, sum } from '../lib/format';
 import { exportCSV } from '../lib/files';
-import { PageHead, Card, DataTable, SearchBox, FilterChips, Button, Chip, ProductCell, ProductStatus, Modal, KV, Banner, UserCell, Lightbox, ConfirmDialog, Icon, useAction } from '../components/ui';
+import { PageHead, Card, DataTable, SearchBox, FilterChips, Button, Chip, ProductCell, ProductStatus, Modal, KV, Banner, UserCell, Lightbox, ConfirmDialog, Field, Icon, useAction } from '../components/ui';
 import SavedViews from '../components/SavedViews';
 import { useToast } from '../context/ToastContext';
 
+const readImageFile = (file) => new Promise((resolve, reject) => {
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) return reject(new Error('Only JPEG, PNG, or WebP photos are allowed.'));
+  if (file.size > 3 * 1024 * 1024) return reject(new Error(`"${file.name}" exceeds the 3 MB photo limit.`));
+  const fr = new FileReader();
+  fr.onload = () => resolve(String(fr.result || ''));
+  fr.onerror = () => reject(new Error(`Could not read "${file.name}".`));
+  fr.readAsDataURL(file);
+});
+
 function ProductPanel({ p, db, onClose, onHide }) {
   const { admin, can } = useAuth();
+  const toast = useToast();
   const [exec, pending] = useAction();
   const [lb, setLb] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [priceInput, setPriceInput] = useState(p.price ? String(p.price) : '');
+  const [draftImages, setDraftImages] = useState(p.images || []);
+  const [editNote, setEditNote] = useState('');
+  const [editErr, setEditErr] = useState(null);
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (!editing) {
+      setPriceInput(p.price ? String(p.price) : '');
+      setDraftImages(p.images || []);
+      setEditNote('');
+      setEditErr(null);
+    }
+  }, [p.id, p.price, p.images, editing]);
+
   const s = userOf(db, p.sellerId);
   const deals = db.deals.filter(d => d.productId === p.id);
   const done = deals.filter(d => d.status === 'received');
   const reports = db.reports.filter(r => r.productId === p.id);
+
+  const startEdit = () => {
+    setPriceInput(p.price ? String(p.price) : '');
+    setDraftImages(p.images || []);
+    setEditNote('');
+    setEditErr(null);
+    setEditing(true);
+  };
+
+  const onPickFiles = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    const slotsLeft = 4 - draftImages.length;
+    if (slotsLeft <= 0) { setEditErr('Maximum 4 photos per listing. Remove one first.'); return; }
+    try {
+      const added = await Promise.all(files.slice(0, slotsLeft).map(readImageFile));
+      setDraftImages(prev => [...prev, ...added].slice(0, 4));
+      setEditErr(null);
+      if (files.length > slotsLeft) toast(`Added ${slotsLeft} photo(s); max 4 photos per listing.`);
+    } catch (err) {
+      setEditErr(err.message);
+    }
+  };
+
+  const saveEdit = async () => {
+    setEditErr(null);
+    const nextPriceNum = priceInput.trim() === '' ? undefined : Number(priceInput);
+    const priceChanged = nextPriceNum !== undefined && nextPriceNum !== Number(p.price || 0);
+    const imagesChanged = JSON.stringify(draftImages) !== JSON.stringify(p.images || []);
+    if (!priceChanged && !imagesChanged) {
+      setEditErr('Change the price or photos before saving.');
+      return;
+    }
+    if (priceChanged && (!Number.isFinite(nextPriceNum) || nextPriceNum <= 0 || nextPriceNum > 100000)) {
+      setEditErr('Enter a valid price between ₹1 and ₹1,00,000.');
+      return;
+    }
+    try {
+      const ok = await exec('edit', () => updateListing(admin, p.id, {
+        ...(priceChanged ? { price: nextPriceNum } : {}),
+        ...(imagesChanged ? { images: draftImages } : {}),
+        note: editNote
+      }), 'Listing updated');
+      if (ok) setEditing(false);
+    } catch (err) {
+      setEditErr(err.message);
+    }
+  };
+
   return (
     <Modal open onClose={onClose} size="wide" title={<span className="row-tight">{p.name} <ProductStatus p={p} />{p.featured && <Chip tone="sun">★ Featured</Chip>}</span>}
-      footer={can('products.manage') && <>
+      footer={can('products.manage') && (editing ? <>
+        <Button onClick={() => setEditing(false)} disabled={pending === 'edit'}>Cancel</Button>
+        <Button variant="primary" icon="check" loading={pending === 'edit'} onClick={saveEdit}>Save changes</Button>
+      </> : <>
+        <Button icon="tag" onClick={startEdit}>Edit price & photos</Button>
         <Button icon="star" loading={pending === 'feat'} disabled={p.hidden} onClick={() => exec('feat', () => setFeatured(admin, [p.id], !p.featured), p.featured ? 'Removed from featured' : 'Featured: shown first to buyers')}>{p.featured ? 'Unfeature' : 'Feature'}</Button>
         {p.hidden ? <Button variant="primary" icon="eye" loading={pending === 'unhide'} onClick={() => exec('unhide', () => unhideListings(admin, [p.id]), 'Listing visible again')}>Unhide</Button>
           : <Button variant="danger" icon="eyeoff" onClick={() => onHide([p.id])}>Hide listing</Button>}
-      </>}>
+      </>)}>
       {p.hidden && <Banner tone="danger" icon="eyeoff">Hidden {p.hiddenAt ? ago(p.hiddenAt) : ''}{p.hiddenBy ? ` by ${p.hiddenBy}` : ''}: {p.hiddenReason || 'no reason recorded'}</Banner>}
       {reports.length > 0 && <Banner tone="warn" icon="flag">{reports.length} report(s) about this listing: {reports.map(r => r.reason).join('; ')}. <Link to={`/support?open=${reports[0].id}`}>Open ticket</Link></Banner>}
-      <div className="photo-row">{p.images?.length ? p.images.map((src, i) => <button type="button" key={i} onClick={() => setLb(i)}><img src={src} alt={`${p.name} ${i + 1}`} /></button>) : <span className="hint">No photos (sample listing).</span>}</div>
-      <Lightbox images={p.images || []} index={lb} onClose={() => setLb(null)} />
+      {editing ? (
+        <div className="card pad mb" style={{ background: 'var(--bg-soft, #f8faf9)', borderColor: 'var(--line, #dbe4de)' }}>
+          <div className="grid-2">
+            <Field label={`Price (₹ per ${p.unit})`} htmlFor="edit-prod-price" hint="Applies to new deal requests; existing deals keep their agreed price.">
+              <input id="edit-prod-price" className="input" type="number" min="0.5" max="100000" step="0.5" value={priceInput} onChange={e => setPriceInput(e.target.value)} />
+            </Field>
+            <Field label="Reason / note for grower (optional)" htmlFor="edit-prod-note" hint="Recorded in the audit trail and sent in the grower's notice.">
+              <input id="edit-prod-note" className="input" type="text" maxLength={300} placeholder="e.g. Updated cover photo / price correction" value={editNote} onChange={e => setEditNote(e.target.value)} />
+            </Field>
+          </div>
+          <div className="mt">
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span className="lbl" style={{ margin: 0 }}>Listing photos ({draftImages.length}/4)</span>
+              <div>
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple style={{ display: 'none' }} onChange={onPickFiles} />
+                <Button size="sm" icon="upload" disabled={draftImages.length >= 4 || pending === 'edit'} onClick={() => fileRef.current?.click()}>Upload photo(s)</Button>
+              </div>
+            </div>
+            {draftImages.length ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {draftImages.map((src, i) => (
+                  <div key={`${i}-${src.slice(0, 32)}`} style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center', padding: 6, borderRadius: 8, border: '1px solid var(--line, #dbe4de)', background: '#fff' }}>
+                    <img src={src} alt={`${p.name} ${i + 1}`} style={{ width: 76, height: 76, objectFit: 'cover', borderRadius: 6 }} />
+                    <div className="row-tight">
+                      {i === 0 ? <Chip tone="ok">Cover</Chip> : (
+                        <Button size="sm" onClick={() => setDraftImages(prev => [prev[i], ...prev.filter((_, idx) => idx !== i)])}>Make cover</Button>
+                      )}
+                      <Button size="sm" variant="danger" aria-label={`Remove photo ${i + 1}`} onClick={() => setDraftImages(prev => prev.filter((_, idx) => idx !== i))}>Remove</Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="hint">No custom photos — buyers will see the default catalogue stand-in photo until a photo is uploaded.</p>
+            )}
+          </div>
+          {editErr && <p className="err mt" role="alert">{editErr}</p>}
+        </div>
+      ) : (
+        <>
+          <div className="photo-row">{p.images?.length ? p.images.map((src, i) => <button type="button" key={i} onClick={() => setLb(i)}><img src={src} alt={`${p.name} ${i + 1}`} /></button>) : <span className="hint">No photos (sample listing).</span>}</div>
+          <Lightbox images={p.images || []} index={lb} onClose={() => setLb(null)} />
+        </>
+      )}
       <div className="grid-2 mt">
         <KV rows={[['Category', p.category], ['Price', p.price ? `${inr(p.price)} / ${p.unit}` : 'Not set'], ['Stock', `${p.qty} ${p.unit}`], ['Harvested', fmtDate(p.harvestDate)],
           ['Pickup slots', (p.slots || []).join(', ') || '—'], ['Methods', (p.methods || []).join(', ') || '—'], ['Traceability ID', p.verifyId || '—'], ['Listed', fmtDateTime(p.createdAt)]]} />
