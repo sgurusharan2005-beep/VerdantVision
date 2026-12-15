@@ -76,6 +76,18 @@ r.post('/notifications/read', async (req, res) => {
   res.json({ data: { updated: n } });
 });
 
+r.delete('/notifications/:id', async (req, res) => {
+  const n = await db('notifications').where({ id: req.params.id, userId: req.user.id }).del();
+  if (!n) throw notFound('Notification');
+  res.status(204).end();
+});
+
+r.delete('/notifications', async (req, res) => {
+  const q = parse(z.object({ readOnly: v.bool.default(false) }), req.query);
+  const n = await db('notifications').where({ userId: req.user.id }).modify(x => q.readOnly && x.where({ read: true })).del();
+  res.json({ data: { deleted: n } });
+});
+
 r.get('/tickets', async (req, res) => {
   const rows = await db('tickets').where({ userId: req.user.id }).orderBy('createdAt', 'desc').limit(100);
   res.json({ data: rows.map(t => ticketDTO(t)) });

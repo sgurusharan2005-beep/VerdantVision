@@ -108,6 +108,8 @@ export const api = {
     method: 'POST',
     body: ids?.length ? { ids } : { all: true }
   }),
+  deleteNotification: (id) => request(`/v1/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  clearNotifications: (readOnly = false) => request(`/v1/notifications${readOnly ? '?readOnly=true' : ''}`, { method: 'DELETE' }),
 
   // Products & Uploads
   createProduct: (payload) => request('/v1/me/products', { method: 'POST', body: payload }),

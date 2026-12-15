@@ -56,9 +56,11 @@ function PushOptIn() {
 export default function Notifications() {
   const { db, setDB, refreshDB } = useDB();
   const me = useMe();
-  const { closeSheet, openSheet } = useUI();
+  const { closeSheet, openSheet, showToast } = useUI();
 
   const notifications = db.notifications || [];
+  const hasRead = notifications.some((n) => n.read);
+  const hasUnread = notifications.some((n) => !n.read);
 
   /* Where a notification leads: its order, or the support inbox. */
   const targetOf = (n) => {
@@ -80,7 +82,39 @@ export default function Notifications() {
       try {
         await api.markNotificationsRead();
         await refreshDB();
-      } catch { /* ignore */ }
+      } catch (e) {
+        showToast(e.message || 'Could not update notifications', 'error');
+      }
+    }
+  };
+
+  const handleDeleteOne = async (e, id) => {
+    e.stopPropagation();
+    const prev = notifications;
+    setDB({ ...db, notifications: prev.filter((n) => n.id !== id) });
+    if (me) {
+      try {
+        await api.deleteNotification(id);
+        await refreshDB();
+      } catch (err) {
+        setDB({ ...db, notifications: prev });
+        showToast(err.message || 'Could not delete notification', 'error');
+      }
+    }
+  };
+
+  const handleClear = async (readOnly = false) => {
+    const prev = notifications;
+    setDB({ ...db, notifications: readOnly ? prev.filter((n) => !n.read) : [] });
+    if (me) {
+      try {
+        await api.clearNotifications(readOnly);
+        await refreshDB();
+        showToast(readOnly ? 'Cleared read notifications' : 'Cleared all notifications', 'info');
+      } catch (err) {
+        setDB({ ...db, notifications: prev });
+        showToast(err.message || 'Could not clear notifications', 'error');
+      }
     }
   };
 
@@ -97,9 +131,19 @@ export default function Notifications() {
         {me && <PushOptIn />}
 
         {notifications.length > 0 && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
-            <button type="button" className="link-btn" onClick={handleMarkAllRead}>
-              Mark all as read
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginBottom: '8px', flexWrap: 'wrap' }}>
+            {hasUnread && (
+              <button type="button" className="link-btn" onClick={handleMarkAllRead}>
+                Mark all as read
+              </button>
+            )}
+            {hasRead && (
+              <button type="button" className="link-btn" onClick={() => handleClear(true)}>
+                Clear read
+              </button>
+            )}
+            <button type="button" className="link-btn" style={{ color: '#DC2626' }} onClick={() => handleClear(false)}>
+              Clear all
             </button>
           </div>
         )}
@@ -142,6 +186,24 @@ export default function Notifications() {
                   <div className="notif-body">{n.body}</div>
                   <div className="notif-when">{ago(n.at)}</div>
                 </div>
+                <button
+                  type="button"
+                  onClick={(e) => handleDeleteOne(e, n.id)}
+                  aria-label="Delete notification"
+                  title="Delete notification"
+                  style={{
+                    alignSelf: 'center',
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#94A3B8',
+                    cursor: 'pointer',
+                    padding: '4px 6px',
+                    fontSize: '14px',
+                    lineHeight: 1,
+                  }}
+                >
+                  ✕
+                </button>
               </div>
             ))}
           </div>

@@ -207,3 +207,25 @@ test('cart checkout assigns orderGroupId per seller and supports group accept', 
   assert.equal(accepted.length, 2);
   assert.ok(accepted.every(d => d.status === 'accepted'));
 });
+
+test('notifications: user can mark read, clear read-only, delete single, and clear all', async () => {
+  const u1 = await signUp({ name: 'Notif Owner' });
+  const u2 = await signUp({ name: 'Notif Stranger' });
+  await api().post('/v1/me/roles').set(auth(u1.token)).send({ role: 'seller', supply: [{ name: 'Okra', qty: 2 }] }).expect(200);
+  await api().post('/v1/tickets').set(auth(u1.token)).send({ reason: 'General question', details: 'Check inbox' }).expect(201);
+
+  const list1 = (await api().get('/v1/notifications').set(auth(u1.token)).expect(200)).body.data;
+  assert.ok(list1.length >= 3);
+  await api().delete(`/v1/notifications/${list1[0].id}`).set(auth(u2.token)).expect(404);
+
+  await api().post('/v1/notifications/read').set(auth(u1.token)).send({ ids: [list1[0].id] }).expect(200);
+  const clearedRead = (await api().delete('/v1/notifications?readOnly=true').set(auth(u1.token)).expect(200)).body.data;
+  assert.equal(clearedRead.deleted, 1);
+
+  await api().delete(`/v1/notifications/${list1[1].id}`).set(auth(u1.token)).expect(204);
+  const clearedAll = (await api().delete('/v1/notifications').set(auth(u1.token)).expect(200)).body.data;
+  assert.ok(clearedAll.deleted >= 1);
+
+  const final = (await api().get('/v1/notifications').set(auth(u1.token)).expect(200)).body.data;
+  assert.equal(final.length, 0);
+});

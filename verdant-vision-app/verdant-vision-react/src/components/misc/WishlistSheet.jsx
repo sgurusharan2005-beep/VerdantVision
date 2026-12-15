@@ -41,6 +41,10 @@ export default function WishlistSheet() {
   };
 
   const handleAddToCart = (product) => {
+    if (product.status !== 'live' || product.hidden || Number(product.qty) <= 0) {
+      showToast(`${product.name} is currently unavailable`, 'error');
+      return;
+    }
     const currentCart = db?.carts?.[cartKey] || [];
     const existing = currentCart.find((i) => i.productId === product.id);
     const updated = existing
@@ -111,7 +115,7 @@ export default function WishlistSheet() {
                   <button
                     type="button"
                     className="qc-2d-sm-btn primary"
-                    disabled={p.qty <= 0}
+                    disabled={p.status !== 'live' || p.hidden || p.qty <= 0}
                     onClick={() => handleAddToCart(p)}
                   >
                     + Add to Basket

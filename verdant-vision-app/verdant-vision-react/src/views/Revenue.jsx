@@ -426,7 +426,7 @@ export default function Revenue() {
         <ul>
           <li>Zero listing fees and zero monthly subscriptions.</li>
           <li>
-            A flat 15% fee settles from your wallet only after buyer pickup inspection.
+            A flat {Math.round(rules.COMMISSION * 100)}% fee settles from your wallet only after buyer pickup inspection.
           </li>
           <li>Produce payment goes directly to you in cash or UPI at handover.</li>
         </ul>
@@ -436,7 +436,40 @@ export default function Revenue() {
       <section className="qc-rev-panel" style={{ marginBottom: 0 }}>
         <div className="qc-rev-panel-head">
           <h3 className="qc-rev-panel-title">Wallet Ledger</h3>
-          <span className="qc-rev-panel-tag">{sellerTxns.length} ENTRIES</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span className="qc-rev-panel-tag">{sellerTxns.length} ENTRIES</span>
+            {sellerTxns.length > 0 && (
+              <button
+                type="button"
+                className="link-btn"
+                style={{ fontSize: '11px' }}
+                onClick={() => {
+                  const esc = (v) => {
+                    const s = String(v ?? '');
+                    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+                    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+                  };
+                  const header = ['Date', 'Description', 'Amount (INR)', 'Balance After (INR)'];
+                  const rows = sellerTxns.map((t) => [
+                    new Date(t.at).toISOString(),
+                    t.title,
+                    t.amount,
+                    t.balanceAfter ?? '',
+                  ]);
+                  const csv = [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+                  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `verdant-wallet-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }}
+              >
+                Export CSV
+              </button>
+            )}
+          </div>
         </div>
 
         {sellerTxns.length === 0 ? (

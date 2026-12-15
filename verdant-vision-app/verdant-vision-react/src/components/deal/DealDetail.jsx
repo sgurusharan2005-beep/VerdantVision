@@ -15,7 +15,7 @@ import { ProduceGraphic, ClockIcon, PhoneIcon, MessageCircleIcon, CheckCircleIco
 import OrderCartVisual from './OrderCartVisual';
 
 export default function DealDetail({ deal, groupDeals = null }) {
-  const { db, refreshDB } = useDB();
+  const { db, syncCart, refreshDB } = useDB();
   const me = useMe();
   const rules = useSettings();
   const { closeSheet, openSheet, showToast } = useUI();
@@ -594,6 +594,48 @@ export default function DealDetail({ deal, groupDeals = null }) {
                 </button>
               )}
             </div>
+          )}
+
+          {isBuyer && ['received', 'cancelled', 'rejected'].includes(currentDeal.status) && (
+            <button
+              type="button"
+              className="qc-2d-btn-primary full"
+              onClick={() => {
+                const key = me?.id || 'guest';
+                const current = db?.carts?.[key] || [];
+                const next = [...current];
+                let added = 0;
+                let skipped = 0;
+                for (const item of orderItems) {
+                  const p = db.products?.find((x) => x.id === item.productId);
+                  if (!p || p.status !== 'live' || p.hidden || Number(p.qty) <= 0) {
+                    skipped++;
+                    continue;
+                  }
+                  const idx = next.findIndex((c) => c.productId === p.id);
+                  const addQty = Math.min(Number(p.qty), Number(item.qty) || 1);
+                  if (idx >= 0) {
+                    next[idx] = { ...next[idx], qty: Math.min(Number(p.qty), next[idx].qty + addQty) };
+                  } else {
+                    next.push({ productId: p.id, qty: addQty });
+                  }
+                  added++;
+                }
+                if (!added) {
+                  showToast('These produce items are currently out of stock.', 'error');
+                  return;
+                }
+                syncCart(next);
+                closeSheet();
+                window.location.hash = '#/cart';
+                showToast(
+                  skipped ? `Added ${added} item(s) to basket (${skipped} out of stock).` : `Added ${added} item(s) to your basket!`,
+                  'success'
+                );
+              }}
+            >
+              Buy Again →
+            </button>
           )}
 
           {((!isSeller && !isBuyer) ||

@@ -21,20 +21,27 @@ export default function Cart() {
 
   const cartKey = db.session.userId || 'guest';
 
-  // Populate cart items with full product data
+  // Populate cart items with full product data and live availability flags
   const cartItems = cart
     .map((item) => {
       const product = db.products.find((p) => p.id === item.productId);
-      return product ? { ...item, product } : null;
+      if (!product) return null;
+      const unavailable = product.status !== 'live' || !!product.hidden || Number(product.qty) <= 0;
+      const exceedsStock = !unavailable && item.qty > Number(product.qty);
+      const effectiveQty = unavailable ? 0 : Math.min(item.qty, Number(product.qty));
+      return { ...item, product, unavailable, exceedsStock, effectiveQty };
     })
     .filter(Boolean);
 
-  const totalUnits = cartItems.reduce((sum, item) => sum + item.qty, 0);
-  const totalProduceAmount = cartItems.reduce(
-    (sum, item) => sum + item.product.price * item.qty,
+  const sendableItems = cartItems.filter((i) => !i.unavailable);
+  const staleItems = cartItems.filter((i) => i.unavailable || i.exceedsStock);
+
+  const totalUnits = sendableItems.reduce((sum, item) => sum + item.effectiveQty, 0);
+  const totalProduceAmount = sendableItems.reduce(
+    (sum, item) => sum + item.product.price * item.effectiveQty,
     0
   );
-  const totalDealFees = cartItems.length * rules.DEAL_FEE;
+  const totalDealFees = sendableItems.length * rules.DEAL_FEE;
   const totalMinRequired = totalDealFees + rules.BUYER_MIN;
   const buyerWallet = me?.buyerWallet || 0;
 
@@ -114,9 +121,21 @@ export default function Cart() {
     openSheet('DEAL_CONFIRM', { product: item.product, qty: item.qty });
   };
 
+  const handleSyncStock = () => {
+    const cleaned = cartItems
+      .filter((i) => !i.unavailable)
+      .map((i) => ({ productId: i.productId, qty: Math.min(i.qty, Number(i.product.qty)) }));
+    syncCart(cleaned);
+    showToast('Basket synced with live grower stock', 'success');
+  };
+
   const handleSendAll = async () => {
     if (!me) {
       openSheet('REGISTER', { initialRole: 'buyer' });
+      return;
+    }
+    if (!sendableItems.length) {
+      showToast('Remove unavailable items before sending deal requests.', 'error');
       return;
     }
     if (buyerWallet < totalMinRequired) {
@@ -126,7 +145,9 @@ export default function Cart() {
     }
 
     try {
-      const created = await api.createDeals(cartItems.map((i) => ({ productId: i.product.id, qty: i.qty })));
+      const created = await api.createDeals(
+        sendableItems.map((i) => ({ productId: i.product.id, qty: i.effectiveQty }))
+      );
       await refreshDB();
       showToast(`${created.length} deal requests sent to local growers!`, 'success');
       setTab('deals');
@@ -212,10 +233,21 @@ export default function Cart() {
                 </div>
               </section>
 
+              {staleItems.length > 0 && (
+                <div className="banner banner-warn" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '12px' }}>
+                    {staleItems.length} item{staleItems.length === 1 ? ' changed' : 's changed'} stock or availability while in your basket.
+                  </span>
+                  <button type="button" className="btn btn-outline" style={{ padding: '6px 10px', fontSize: '12px' }} onClick={handleSyncStock}>
+                    Sync basket
+                  </button>
+                </div>
+              )}
+
               {/* Clean Mobile-First Item Cards */}
               <div className="qc-cart-list">
                 {cartItems.map((item) => (
-                  <article key={item.productId} className="qc-cart-item">
+                  <article key={item.productId} className="qc-cart-item" style={item.unavailable ? { opacity: 0.72 } : undefined}>
                     <div className="qc-cart-item-top">
                       <div className="qc-cart-item-thumb">
                         <ProduceGraphic
@@ -233,6 +265,8 @@ export default function Cart() {
                         </div>
                         <div className="qc-cart-item-meta">
                           {inr(item.product.price)} / {item.product.unit} • Stock: {item.product.qty} {item.product.unit}
+                          {item.unavailable && <span className="badge" style={{ marginLeft: '6px', background: '#FEE2E2', color: '#B91C1C' }}>Unavailable</span>}
+                          {item.exceedsStock && <span className="badge" style={{ marginLeft: '6px', background: '#FEF3C7', color: '#B45309' }}>Only {item.product.qty} left</span>}
                         </div>
                       </div>
                     </div>
@@ -244,7 +278,7 @@ export default function Cart() {
                             type="button"
                             className="qc-step-btn"
                             onClick={() => handleUpdateQty(item.productId, item.qty - 1)}
-                            disabled={item.qty <= 1}
+                            disabled={item.qty <= 1 || item.unavailable}
                             aria-label="Decrease quantity"
                           >
                             −
@@ -256,7 +290,7 @@ export default function Cart() {
                             type="button"
                             className="qc-step-btn"
                             onClick={() => handleUpdateQty(item.productId, item.qty + 1)}
-                            disabled={item.qty >= item.product.qty}
+                            disabled={item.unavailable || item.qty >= item.product.qty}
                             aria-label="Increase quantity"
                           >
                             +
@@ -274,6 +308,7 @@ export default function Cart() {
                       <button
                         type="button"
                         className="qc-cart-deal-btn"
+                        disabled={item.unavailable || item.exceedsStock}
                         onClick={() => handleInitiateSingle(item)}
                       >
                         Deal ({inr(rules.DEAL_FEE)})
@@ -290,7 +325,7 @@ export default function Cart() {
                   <strong>{inr(totalProduceAmount)}</strong>
                 </div>
                 <div className="qc-cart-sum-row">
-                  <span>Deal Reservation ({inr(rules.DEAL_FEE)} × {cartItems.length})</span>
+                  <span>Deal Reservation ({inr(rules.DEAL_FEE)} × {sendableItems.length})</span>
                   <strong style={{ color: '#15803D' }}>{inr(totalDealFees)}</strong>
                 </div>
                 <div className="qc-cart-sum-total">
@@ -323,9 +358,9 @@ export default function Cart() {
                 type="button"
                 className="qc-cart-checkout-btn"
                 onClick={handleSendAll}
-                disabled={buyerWallet < totalMinRequired}
+                disabled={!sendableItems.length || buyerWallet < totalMinRequired}
               >
-                Send All {cartItems.length} Deal Requests ({inr(totalDealFees)} fee) →
+                Send All {sendableItems.length} Deal Requests ({inr(totalDealFees)} fee) →
               </button>
             </div>
           )}
