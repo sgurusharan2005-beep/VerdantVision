@@ -2,52 +2,19 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import gsap from 'gsap';
 import { useDB, useMe, useCart, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
-import { inr, fmtKm, distKm, ago, fmtDate, initials, areaByName } from '../../data/store';
+import { inr, fmtKm, distKm, ago, fmtDate, initials } from '../../data/store';
 import { SLOTS } from '../../data/constants';
 import { getProducePhoto } from '../../data/produceImages';
-import { haptic } from '../../utils/haptics';
 import { ShieldCheckIcon, StarIcon, ClockIcon, PinIcon, SproutIcon, CartIcon } from '../common/Icons';
 
-export default function ProductDetail({ product: opened, options = null }) {
+export default function ProductDetail({ product: opened }) {
   const { db, syncCart } = useDB();
+  // Follow live updates (stock, price, status) while the sheet is open.
+  const product = db.products?.find((p) => p.id === opened.id) || opened;
   const me = useMe();
   const cart = useCart();
   const rules = useSettings();
   const { openSheet, closeSheet, showToast } = useUI();
-
-  const [selectedId, setSelectedId] = useState(opened.id);
-  useEffect(() => {
-    setSelectedId(opened.id);
-  }, [opened.id]);
-
-  // All matching active listings for this crop (either passed from grid or resolved from db)
-  const growerOptions = useMemo(() => {
-    const cropKey = (opened.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const source = Array.isArray(options) && options.length > 1
-      ? options
-      : (db.products || []).filter(
-          (p) =>
-            p.status === 'live' &&
-            p.qty > 0 &&
-            (p.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === cropKey
-        );
-    // Keep live state from db.products and ensure opened is present
-    const live = source
-      .map((item) => db.products?.find((p) => p.id === item.id) || item)
-      .filter(Boolean);
-    if (!live.some((p) => p.id === opened.id)) {
-      live.unshift(db.products?.find((p) => p.id === opened.id) || opened);
-    }
-    return live;
-  }, [opened, options, db.products]);
-
-  // Follow live updates (stock, price, status) for the selected grower's listing.
-  const product = growerOptions.find((p) => p.id === selectedId) || db.products?.find((p) => p.id === opened.id) || opened;
-  const buyerSpot = useMemo(() => {
-    if (me?.lat != null) return me;
-    const areaName = me?.area || db?.session?.guestArea || 'Guindy';
-    return db?.session?.guestSpot?.name === areaName ? db.session.guestSpot : areaByName(areaName);
-  }, [me, db?.session]);
 
   const [qty, setQty] = useState(1);
   const [slideIdx, setSlideIdx] = useState(0);
@@ -307,56 +274,6 @@ export default function ProductDetail({ product: opened, options = null }) {
             {slides.length > 1 ? ` · ${slideIdx + 1}/${slides.length}` : ''}
           </span>
         </div>
-
-        {/* Quick-Commerce Grower Switcher when multiple growers sell this crop */}
-        {growerOptions.length > 1 && (
-          <div className="vv-grower-picker" role="region" aria-label="Choose terrace grower">
-            <div className="vv-grower-picker-head">
-              <span>Choose Terrace Grower ({growerOptions.length})</span>
-              <small>Tap to compare price, distance &amp; harvest photos</small>
-            </div>
-            <div className="vv-grower-strip">
-              {growerOptions.map((opt) => {
-                const gSeller = db.users.find((u) => u.id === opt.sellerId);
-                const isSelected = opt.id === product.id;
-                const dText = buyerSpot && gSeller ? fmtKm(distKm(buyerSpot, gSeller)) : gSeller?.area || '';
-                const thumb = Array.isArray(opt.images) && opt.images[0] ? opt.images[0] : null;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`vv-grower-opt ${isSelected ? 'active' : ''}`}
-                    onClick={() => {
-                      if (opt.id !== product.id) {
-                        haptic('tap');
-                        setSelectedId(opt.id);
-                        setQty(1);
-                      }
-                    }}
-                    aria-pressed={isSelected}
-                  >
-                    {thumb ? (
-                      <img src={thumb} alt={gSeller?.name || 'Grower'} className="vv-grower-thumb" />
-                    ) : (
-                      <span className="vv-grower-initials">{initials(gSeller?.name || 'G')}</span>
-                    )}
-                    <div className="vv-grower-opt-info">
-                      <div className="vv-grower-opt-top">
-                        <strong>{gSeller ? gSeller.name.split(' ')[0] : 'Grower'}</strong>
-                        <span className="vv-grower-opt-price">{inr(opt.price)}</span>
-                      </div>
-                      <div className="vv-grower-opt-sub">
-                        {dText && <span>{dText}</span>}
-                        {gSeller?.rating > 0 && <span>★ {gSeller.rating.toFixed(1)}</span>}
-                        <span>{opt.qty} left</span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
         {/* Pricing & Stock */}
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>

@@ -307,21 +307,6 @@ export default function BuyerHome({ searchQuery = '' }) {
     return list;
   }, [db?.products, db?.users, searchQuery, selectedCat, filters, activeArea]);
 
-  // Quick-commerce crop grouping: 1 card per crop name (ordered by active sort),
-  // with all matching terrace growers bundled inside for 1-tap compare/pick.
-  const groupedCrops = useMemo(() => {
-    const groups = new Map();
-    for (const p of filteredProducts) {
-      const key = (p.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-      if (!groups.has(key)) {
-        groups.set(key, { primary: p, options: [p] });
-      } else {
-        groups.get(key).options.push(p);
-      }
-    }
-    return [...groups.values()];
-  }, [filteredProducts]);
-
   // Helper to render real category PNG
   const renderCategoryIcon = (key) => {
     const photo = getCategoryPhoto(key);
@@ -623,13 +608,12 @@ export default function BuyerHome({ searchQuery = '' }) {
         </div>
       ) : (
         <div className="qc-product-grid" id="produce-grid">
-          {groupedCrops.map(({ primary, options }) => (
+          {filteredProducts.map((product) => (
             <ProductCard
-              key={primary.id}
-              product={primary}
-              options={options}
+              key={product.id}
+              product={product}
               userLocation={activeArea}
-              isFav={favs.includes(primary.id)}
+              isFav={favs.includes(product.id)}
               onToggleFav={toggleFav}
             />
           ))}
