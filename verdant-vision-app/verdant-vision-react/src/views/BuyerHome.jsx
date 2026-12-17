@@ -44,11 +44,19 @@ export default function BuyerHome({ searchQuery = '' }) {
   const mobileTagRef = useRef(null);
   const locStampRef = useRef(null);
 
-  // Live recently uploaded fresh products feed
+  // Live recently uploaded fresh products feed (with studio showcase fallback if 0 live items)
   const freshStack = useMemo(() => {
     const live = Array.isArray(db?.products)
       ? db.products.filter((p) => p.status === 'live' && p.qty > 0)
       : [];
+    if (live.length === 0) {
+      return [
+        { id: 'showcase-keerai', name: 'Siru Keerai', price: 25, unit: 'bunch', sellerArea: activeAreaName, distText: 'Nearby', freshText: 'Terrace Fresh', photo: getProducePhoto('keerai', 'Leafy Greens'), isShowcase: true },
+        { id: 'showcase-tomato', name: 'Country Tomato', price: 35, unit: '500g', sellerArea: activeAreaName, distText: 'Nearby', freshText: 'Pesticide-Free', photo: getProducePhoto('tomato', 'Vegetables'), isShowcase: true },
+        { id: 'showcase-mint', name: 'Fresh Mint', price: 15, unit: 'bunch', sellerArea: activeAreaName, distText: 'Nearby', freshText: 'Picked Daily', photo: getProducePhoto('mint', 'Herbs'), isShowcase: true },
+        { id: 'showcase-cucumber', name: 'Baby Cucumber', price: 30, unit: '500g', sellerArea: activeAreaName, distText: 'Nearby', freshText: 'Zero Middlemen', photo: getProducePhoto('cucumber', 'Vegetables'), isShowcase: true },
+      ];
+    }
     const sorted = [...live].sort(
       (a, b) => (b.harvestDate || b.createdAt || 0) - (a.harvestDate || a.createdAt || 0)
     );
@@ -299,6 +307,21 @@ export default function BuyerHome({ searchQuery = '' }) {
     return list;
   }, [db?.products, db?.users, searchQuery, selectedCat, filters, activeArea]);
 
+  // Quick-commerce crop grouping: 1 card per crop name (ordered by active sort),
+  // with all matching terrace growers bundled inside for 1-tap compare/pick.
+  const groupedCrops = useMemo(() => {
+    const groups = new Map();
+    for (const p of filteredProducts) {
+      const key = (p.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      if (!groups.has(key)) {
+        groups.set(key, { primary: p, options: [p] });
+      } else {
+        groups.get(key).options.push(p);
+      }
+    }
+    return [...groups.values()];
+  }, [filteredProducts]);
+
   // Helper to render real category PNG
   const renderCategoryIcon = (key) => {
     const photo = getCategoryPhoto(key);
@@ -345,12 +368,12 @@ export default function BuyerHome({ searchQuery = '' }) {
                 <button
                   type="button"
                   className="qc-hero-mobile-visual"
-                  onClick={() => openSheet('PRODUCT_DETAIL', { product: activeSpot })}
+                  onClick={() => activeSpot.isShowcase ? openSheet('REGISTER', { initialRole: 'seller' }) : openSheet('PRODUCT_DETAIL', { product: activeSpot })}
                   aria-label={`View fresh ${activeSpot.name}`}
                 >
                   <div className="qc-hero-mobile-stack-inner">
                     <span className="qc-hero-mobile-sticker" ref={mobileTagRef}>
-                      JUST CUT
+                      {activeSpot.isShowcase ? 'FRESH' : 'JUST CUT'}
                     </span>
                     <img
                       ref={mobileImgRef}
@@ -425,7 +448,7 @@ export default function BuyerHome({ searchQuery = '' }) {
             {activeSpot && (
               <div
                 className="qc-hero-featured-card qc-hero-stack-front"
-                onClick={() => openSheet('PRODUCT_DETAIL', { product: activeSpot })}
+                onClick={() => activeSpot.isShowcase ? openSheet('REGISTER', { initialRole: 'seller' }) : openSheet('PRODUCT_DETAIL', { product: activeSpot })}
                 role="button"
                 tabIndex={0}
               >
@@ -441,7 +464,7 @@ export default function BuyerHome({ searchQuery = '' }) {
                 <div className="qc-featured-body">
                   <div className="qc-featured-badge-bar">
                     <span className="qc-featured-live-pill">
-                      <span className="qc-live-dot" /> JUST CUT
+                      <span className="qc-live-dot" /> {activeSpot.isShowcase ? 'TERRACE FRESH' : 'JUST CUT'}
                     </span>
                     <span className="qc-featured-time-tag">
                       <ClockIcon size={12} color="#0F172A" /> {activeSpot.freshText}
@@ -600,12 +623,13 @@ export default function BuyerHome({ searchQuery = '' }) {
         </div>
       ) : (
         <div className="qc-product-grid" id="produce-grid">
-          {filteredProducts.map((product) => (
+          {groupedCrops.map(({ primary, options }) => (
             <ProductCard
-              key={product.id}
-              product={product}
+              key={primary.id}
+              product={primary}
+              options={options}
               userLocation={activeArea}
-              isFav={favs.includes(product.id)}
+              isFav={favs.includes(primary.id)}
               onToggleFav={toggleFav}
             />
           ))}

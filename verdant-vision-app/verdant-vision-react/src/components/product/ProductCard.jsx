@@ -15,12 +15,17 @@ import {
   PinIcon,
 } from '../common/Icons';
 
-export default function ProductCard({ product, userLocation, isFav, onToggleFav }) {
+export default function ProductCard({ product, options = null, userLocation, isFav, onToggleFav }) {
   const { db, syncCart } = useDB();
   const me = useMe();
   const cart = useCart();
   const { openSheet, showToast } = useUI();
   const imgBoxRef = useRef(null);
+
+  const growerOptions = Array.isArray(options) && options.length > 1 ? options : null;
+  const minPrice = growerOptions ? Math.min(...growerOptions.map((o) => o.price)) : product.price;
+  const maxPrice = growerOptions ? Math.max(...growerOptions.map((o) => o.price)) : product.price;
+  const totalQty = growerOptions ? growerOptions.reduce((sum, o) => sum + (o.qty || 0), 0) : product.qty;
 
   const seller = Array.isArray(db?.users) ? db.users.find((u) => u.id === product.sellerId) : null;
   const cartKey = db?.session?.userId || 'guest';
@@ -74,20 +79,26 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
   return (
     <article
       className="qc-card"
-      onClick={() => openSheet('PRODUCT_DETAIL', { product })}
+      onClick={() => openSheet('PRODUCT_DETAIL', { product, options: growerOptions || [product] })}
       role="button"
       tabIndex={0}
-      aria-label={`${product.name}, ${inr(product.price)} per ${product.unit}`}
+      aria-label={`${product.name}, ${inr(minPrice)} per ${product.unit}`}
     >
       {/* Visual Product Box — Front view always uses our studio produce PNG */}
       <div className="qc-img-box" ref={imgBoxRef}>
         <div className="qc-vector-wrap">
           <ProduceGraphic name={product.name} category={product.category} />
         </div>
-        {((product.images && product.images.length > 0) || (product.gallery && product.gallery.length > 1)) && (
-          <span className="qc-photo-count-pill" title="Seller photos inside">
-            +{product.images?.length || (product.gallery.length - 1)} photo{(product.images?.length || (product.gallery.length - 1)) > 1 ? 's' : ''}
+        {growerOptions ? (
+          <span className="qc-grower-count-pill" title="Compare nearby terrace growers">
+            {growerOptions.length} growers ▾
           </span>
+        ) : (
+          ((product.images && product.images.length > 0) || (product.gallery && product.gallery.length > 1)) && (
+            <span className="qc-photo-count-pill" title="Seller photos inside">
+              +{product.images?.length || (product.gallery.length - 1)} photo{(product.images?.length || (product.gallery.length - 1)) > 1 ? 's' : ''}
+            </span>
+          )
         )}
 
         {/* Top Badges */}
@@ -146,15 +157,30 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
         <h3 className="qc-name">{product.name}</h3>
 
         <div className="qc-meta-farmer">
-          <span>By {seller ? seller.name.split(' ')[0] : 'Local Grower'}</span>
-          <span>•</span>
-          <span className="qc-stock">{product.qty} left</span>
+          {growerOptions ? (
+            <>
+              <span>Nearest: {seller ? seller.name.split(' ')[0] : 'Local'}</span>
+              <span>•</span>
+              <span className="qc-stock">{totalQty} left</span>
+            </>
+          ) : (
+            <>
+              <span>By {seller ? seller.name.split(' ')[0] : 'Local Grower'}</span>
+              <span>•</span>
+              <span className="qc-stock">{product.qty} left</span>
+            </>
+          )}
         </div>
 
         {/* Price & Action Row */}
         <div className="qc-foot">
           <div className="qc-pricing">
-            <div className="qc-price">{inr(product.price)}</div>
+            <div className="qc-price">
+              {growerOptions && minPrice < maxPrice && (
+                <span className="qc-price-from">From </span>
+              )}
+              {inr(minPrice)}
+            </div>
           </div>
 
           {/* Flipkart Minutes "+ ADD" or Stepper */}
