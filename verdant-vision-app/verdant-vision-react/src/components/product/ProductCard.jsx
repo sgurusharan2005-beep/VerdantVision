@@ -4,7 +4,6 @@ import { useDB, useMe, useCart } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago } from '../../data/store';
 import { flyToCart } from '../../utils/flyToCart';
-import { productCover } from '../../data/productPhotos';
 import { flyToWishlist } from '../../utils/flyToWishlist';
 import { haptic } from '../../utils/haptics';
 import {
@@ -83,11 +82,11 @@ export default function ProductCard({ product, userLocation, isFav, onToggleFav 
       {/* Visual Product Box — Front view always uses our studio produce PNG */}
       <div className="qc-img-box" ref={imgBoxRef}>
         <div className="qc-vector-wrap">
-          <ProduceGraphic name={product.name} src={productCover(product)} />
+          <ProduceGraphic name={product.name} category={product.category} />
         </div>
-        {product.images?.length > 1 && (
-          <span className="qc-photo-count-pill" title="More photos inside">
-            +{product.images.length - 1} photo{product.images.length > 2 ? 's' : ''}
+        {((product.images && product.images.length > 0) || (product.gallery && product.gallery.length > 1)) && (
+          <span className="qc-photo-count-pill" title="Seller photos inside">
+            +{product.images?.length || (product.gallery.length - 1)} photo{(product.images?.length || (product.gallery.length - 1)) > 1 ? 's' : ''}
           </span>
         )}
 

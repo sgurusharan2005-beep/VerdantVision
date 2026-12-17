@@ -299,16 +299,6 @@ export default function BuyerHome({ searchQuery = '' }) {
     return list;
   }, [db?.products, db?.users, searchQuery, selectedCat, filters, activeArea]);
 
-  // Growers in the order their first item appears, so the chosen sort still leads.
-  const bySeller = useMemo(() => {
-    const groups = new Map();
-    for (const p of filteredProducts) {
-      if (!groups.has(p.sellerId)) groups.set(p.sellerId, { seller: db?.users?.find((u) => u.id === p.sellerId), items: [] });
-      groups.get(p.sellerId).items.push(p);
-    }
-    return [...groups.values()];
-  }, [filteredProducts, db?.users]);
-
   // Helper to render real category PNG
   const renderCategoryIcon = (key) => {
     const photo = getCategoryPhoto(key);
@@ -609,31 +599,15 @@ export default function BuyerHome({ searchQuery = '' }) {
           </button>
         </div>
       ) : (
-        <div id="produce-grid">
-          {bySeller.map(({ seller, items }) => (
-            <section key={items[0].sellerId} className="vv-seller-group" aria-label={seller?.name || 'Local grower'}>
-              <header className="vv-seller-head">
-                <span className="vv-seller-avatar" aria-hidden="true">{(seller?.name || 'G')[0]}</span>
-                <div>
-                  <h3>{seller?.name || 'Local grower'}</h3>
-                  <small>
-                    {[seller?.area, seller && fmtKm(distKm(activeArea, seller)), seller?.rating > 0 && `★ ${seller.rating.toFixed(1)}`].filter(Boolean).join(' • ')}
-                  </small>
-                </div>
-                <span className="vv-seller-count">{items.length} item{items.length > 1 ? 's' : ''}</span>
-              </header>
-              <div className="qc-product-grid">
-                {items.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    userLocation={activeArea}
-                    isFav={favs.includes(product.id)}
-                    onToggleFav={toggleFav}
-                  />
-                ))}
-              </div>
-            </section>
+        <div className="qc-product-grid" id="produce-grid">
+          {filteredProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              userLocation={activeArea}
+              isFav={favs.includes(product.id)}
+              onToggleFav={toggleFav}
+            />
           ))}
         </div>
       )}

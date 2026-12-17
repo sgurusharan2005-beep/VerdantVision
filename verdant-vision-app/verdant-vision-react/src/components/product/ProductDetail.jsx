@@ -4,7 +4,7 @@ import { useDB, useMe, useCart, useSettings } from '../../context/DBContext';
 import { useUI } from '../../context/UIContext';
 import { inr, fmtKm, distKm, ago, fmtDate, initials } from '../../data/store';
 import { SLOTS } from '../../data/constants';
-import { productGallery, photoLabel } from '../../data/productPhotos';
+import { getProducePhoto } from '../../data/produceImages';
 import { ShieldCheckIcon, StarIcon, ClockIcon, PinIcon, SproutIcon, CartIcon } from '../common/Icons';
 
 export default function ProductDetail({ product: opened }) {
@@ -26,10 +26,19 @@ export default function ProductDetail({ product: opened }) {
   const rippleRef = useRef(null);
   const seller = db.users.find((u) => u.id === product.sellerId);
 
-  const slides = useMemo(
-    () => productGallery(product).map((src, i) => ({ src, label: photoLabel(product, i) })),
-    [product]
-  );
+  const slides = useMemo(() => {
+    const studioSrc = getProducePhoto(product.name, product.category);
+    const list = [{ type: 'studio', src: studioSrc, label: 'Studio View' }];
+    const uploaded = Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : Array.isArray(product.gallery) && product.gallery.length > 1
+        ? product.gallery.slice(1)
+        : [];
+    uploaded.forEach((imgUrl, idx) => {
+      if (imgUrl) list.push({ type: 'upload', src: imgUrl, label: `Terrace Photo ${idx + 1}` });
+    });
+    return list;
+  }, [product.name, product.category, product.images, product.gallery]);
 
   // Reset to front view when product changes
   useEffect(() => {
