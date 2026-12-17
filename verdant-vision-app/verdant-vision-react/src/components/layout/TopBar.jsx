@@ -27,7 +27,7 @@ const SEARCH_PRODUCE = [
   '"Coriander"',
 ];
 
-export default function TopBar({ currentView, searchQuery, onSearchChange, onSearchSubmit }) {
+export default function TopBar({ currentView, searchQuery, onSearchChange, onOpenSearch, onSearchSubmit }) {
   const { db } = useDB();
   const me = useMe();
   const role = useRole();
@@ -65,7 +65,7 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
   }, []);
 
   const isBuyer = role === 'buyer';
-  const showSearch = currentView !== 'profile';
+  const showSearch = currentView !== 'profile' && currentView !== 'search';
   const walletBal = me ? (isBuyer ? me.buyerWallet : me.sellerWallet) : 0;
   const minRequired = isBuyer ? rules.BUYER_MIN : rules.SELLER_MIN;
   const isLow = me && walletBal < minRequired;
@@ -233,10 +233,17 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
         </div>
       </div>
 
-      {/* Quick-Commerce Liquid-Glass Pill Search Bar (Hidden on Profile) */}
+      {/* Quick-Commerce Liquid-Glass Pill Search Bar (Hidden on Profile & Search subpage) */}
       {showSearch && (
         <div className="qc-search-row">
-          <div className="qc-search-box" ref={searchBoxRef}>
+          <div
+            className="qc-search-box"
+            ref={searchBoxRef}
+            onClick={() => {
+              haptic('tap');
+              if (onOpenSearch) onOpenSearch();
+            }}
+          >
             <span className="qc-search-water-sheen" ref={sheenRef} aria-hidden="true" />
             <div className="qc-search-icon-badge">
               <SearchIcon size={16} color="#15803D" />
@@ -245,11 +252,14 @@ export default function TopBar({ currentView, searchQuery, onSearchChange, onSea
               <input
                 id="search-input-main"
                 type="text"
+                readOnly
                 className="qc-search-input"
                 aria-label="Search fresh terrace produce"
                 value={searchQuery}
-                onFocus={handleSearchFocus}
-                onChange={(e) => onSearchChange(e.target.value)}
+                onFocus={() => {
+                  handleSearchFocus();
+                  if (onOpenSearch) onOpenSearch();
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && onSearchSubmit) onSearchSubmit();
                 }}

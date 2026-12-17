@@ -18,6 +18,7 @@ const Cart = lazy(() => import('./views/Cart'));
 const Revenue = lazy(() => import('./views/Revenue'));
 const Profile = lazy(() => import('./views/Profile'));
 const GrowHub = lazy(() => import('./views/GrowHub'));
+const SearchView = lazy(() => import('./views/SearchView'));
 
 export default function App() {
   const { db, setSession, backendStatus } = useDB();
@@ -133,6 +134,16 @@ export default function App() {
         return <Profile />;
       case 'grow':
         return <GrowHub />;
+      case 'search':
+        return (
+          <SearchView
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onClose={() => {
+              window.location.hash = '#/home';
+            }}
+          />
+        );
       default:
         return role === 'seller' ? (
           <SellerHome searchQuery={searchQuery} />
@@ -151,8 +162,11 @@ export default function App() {
         currentView={currentRoute}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onOpenSearch={() => {
+          if (currentRoute !== 'search') window.location.hash = '#/search';
+        }}
         onSearchSubmit={() => {
-          if (currentRoute !== 'home') window.location.hash = '#/home';
+          if (currentRoute !== 'search') window.location.hash = '#/search';
         }}
       />
 
